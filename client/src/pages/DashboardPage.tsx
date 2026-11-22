@@ -10,6 +10,7 @@ import {
   Timer,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/toastContextValue";
 import {
   dashboardService,
   type DashboardSummary,
@@ -53,6 +54,7 @@ const PRIORITY_TEXT: Record<TaskPriority, { label: string; className: string }> 
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -163,9 +165,12 @@ export function DashboardPage() {
         dueDate: dueToday ? todayIso : null,
       });
       setQuickTitle("");
+      toast.success("Task created", { description: trimmed });
       await loadDashboard();
     } catch (err) {
-      setCaptureError(extractApiErrorMessage(err, "Failed to create task."));
+      const msg = extractApiErrorMessage(err, "Failed to create task.");
+      setCaptureError(msg);
+      toast.error("Could not create task", { description: msg });
     } finally {
       setCapturing(false);
     }
@@ -173,11 +178,17 @@ export function DashboardPage() {
 
   const handleToggleTask = async (task: Task) => {
     setBusyTaskId(task.id);
+    const wasCompleted = task.status === "COMPLETED";
     try {
       await taskService.toggleComplete(task.id);
+      toast.success(wasCompleted ? "Task reopened" : "Task completed", {
+        description: task.title,
+      });
       await loadDashboard();
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not update task."));
+      const msg = extractApiErrorMessage(err, "Could not update task.");
+      setError(msg);
+      toast.error("Could not update task", { description: msg });
     } finally {
       setBusyTaskId(null);
     }
@@ -185,11 +196,17 @@ export function DashboardPage() {
 
   const handleToggleHabit = async (habitId: string, currentlyCompleted: boolean) => {
     setBusyHabitId(habitId);
+    const habitName = summary?.habits.find((h) => h.id === habitId)?.name;
     try {
       await habitService.checkIn(habitId, { completed: !currentlyCompleted });
+      toast.success(currentlyCompleted ? "Check-in removed" : "Habit checked in", {
+        description: habitName,
+      });
       await loadDashboard();
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not update habit."));
+      const msg = extractApiErrorMessage(err, "Could not update habit.");
+      setError(msg);
+      toast.error("Could not update habit", { description: msg });
     } finally {
       setBusyHabitId(null);
     }

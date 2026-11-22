@@ -30,6 +30,7 @@ import {
 } from "../../utils/shortcuts";
 import { TaskFormModal } from "../TaskFormModal";
 import { ShortcutsHelpModal } from "../ShortcutsHelpModal";
+import { useToast } from "../../context/toastContextValue";
 import { FOCUS_EASE, SPRING_TAB } from "../motion/motionTokens";
 
 const NAV_ITEMS = [
@@ -43,6 +44,7 @@ const NAV_ITEMS = [
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, theme, toggleTheme, logout } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -183,11 +185,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   ): Promise<Task> => {
     const created = await taskService.create(payload);
     notifyTasksChanged();
+    toast.success("Task created", { description: created.title });
     return created;
   };
 
   const handleLogout = async () => {
     await logout();
+    toast.info("Signed out", { description: "Your session has ended safely." });
     navigate("/login", { replace: true });
   };
 

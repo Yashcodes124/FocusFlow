@@ -43,6 +43,7 @@ import {
   validateAttachmentFile,
 } from "../utils/attachments";
 import { TASKS_CHANGED_EVENT } from "../utils/shortcuts";
+import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
 import { TaskFormModal } from "../components/TaskFormModal";
@@ -96,6 +97,7 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
 
 export function TasksPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -317,8 +319,10 @@ export function TasksPage() {
       if (detailTask?.id === taskId) {
         setDetailTask(saved);
       }
+      toast.success("Task updated", { description: saved.title });
     } else {
       saved = await taskService.create(payload);
+      toast.success("Task created", { description: saved.title });
     }
     await loadTasks();
     return saved;
@@ -335,6 +339,7 @@ export function TasksPage() {
     const validationErr = validateAttachmentFile(file);
     if (validationErr) {
       setDetailAttachError(validationErr);
+      toast.warning("Attachment rejected", { description: validationErr });
       return;
     }
 
@@ -351,11 +356,12 @@ export function TasksPage() {
           ? { ...prev, attachments: [...(prev.attachments ?? []), created] }
           : null,
       );
+      toast.success("Attachment uploaded", { description: created.fileName });
       await loadTasks();
     } catch (err) {
-      setDetailAttachError(
-        extractApiErrorMessage(err, "Could not upload attachment."),
-      );
+      const msg = extractApiErrorMessage(err, "Could not upload attachment.");
+      setDetailAttachError(msg);
+      toast.error("Upload failed", { description: msg });
     } finally {
       setUploadingDetailAttachment(false);
     }
@@ -370,10 +376,11 @@ export function TasksPage() {
         attachment.id,
       );
       triggerBlobDownload(blob, attachment.fileName);
+      toast.info("Download started", { description: attachment.fileName });
     } catch (err) {
-      setDetailAttachError(
-        extractApiErrorMessage(err, "Could not download attachment."),
-      );
+      const msg = extractApiErrorMessage(err, "Could not download attachment.");
+      setDetailAttachError(msg);
+      toast.error("Download failed", { description: msg });
     }
   };
 
@@ -392,22 +399,29 @@ export function TasksPage() {
             }
           : null,
       );
+      toast.info("Attachment removed", { description: attachment.fileName });
       await loadTasks();
     } catch (err) {
-      setDetailAttachError(
-        extractApiErrorMessage(err, "Could not remove attachment."),
-      );
+      const msg = extractApiErrorMessage(err, "Could not remove attachment.");
+      setDetailAttachError(msg);
+      toast.error("Could not remove attachment", { description: msg });
     }
   };
 
   const handleToggle = async (task: Task) => {
     setBusyId(task.id);
+    const wasCompleted = task.status === "COMPLETED";
     try {
       const updated = await taskService.toggleComplete(task.id);
       setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
       if (detailTask?.id === task.id) setDetailTask(updated);
+      toast.success(wasCompleted ? "Task reopened" : "Task completed", {
+        description: task.title,
+      });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not update task."));
+      const msg = extractApiErrorMessage(err, "Could not update task.");
+      setError(msg);
+      toast.error("Could not update task", { description: msg });
     } finally {
       setBusyId(null);
     }
@@ -418,9 +432,12 @@ export function TasksPage() {
     try {
       await taskService.remove(task.id);
       if (detailTask?.id === task.id) setDetailTask(null);
+      toast.info("Task deleted", { description: task.title });
       await loadTasks();
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not delete task."));
+      const msg = extractApiErrorMessage(err, "Could not delete task.");
+      setError(msg);
+      toast.error("Could not delete task", { description: msg });
     } finally {
       setBusyId(null);
     }
@@ -1011,11 +1028,11 @@ export function TasksPage() {
         onClose={() => setAiModalOpen(false)}
         categories={categories}
         onCreated={async (createdTasks) => {
-          setBulkNotice(
-            `Added ${createdTasks.length} ${
-              createdTasks.length === 1 ? "subtask" : "subtasks"
-            } from your AI breakdown.`,
-          );
+          const message = `Added ${createdTasks.length} ${
+            createdTasks.length === 1 ? "subtask" : "subtasks"
+          } from your AI breakdown.`;
+          setBulkNotice(message);
+          toast.success("AI breakdown added", { description: message });
           await loadTasks();
         }}
       />

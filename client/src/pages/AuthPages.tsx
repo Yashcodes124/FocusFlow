@@ -16,6 +16,7 @@ import { getBrowserTimezone } from "../utils/dates";
 import { Button } from "../components/ui/Button";
 import { InputField } from "../components/ui/FormFields";
 import { ErrorBanner } from "../components/ui/States";
+import { useToast } from "../context/toastContextValue";
 
 function AuthShell({
   title,
@@ -130,6 +131,7 @@ function AuthShell({
 
 export function LoginPage() {
   const { login, loginWithGoogle } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -151,6 +153,7 @@ export function LoginPage() {
     setServerError(null);
     try {
       await login(values);
+      toast.success("Signed in", { description: "Welcome back to FocusFlow." });
       navigate(redirectTo, { replace: true });
     } catch (error) {
       setServerError(
@@ -252,6 +255,7 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const { register: registerUser, loginWithGoogle } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -273,6 +277,9 @@ export function RegisterPage() {
         email: values.email,
         password: values.password,
         timezone: getBrowserTimezone(),
+      });
+      toast.success("Account created", {
+        description: "Your FocusFlow workspace is ready.",
       });
       navigate("/dashboard", { replace: true });
     } catch (error) {

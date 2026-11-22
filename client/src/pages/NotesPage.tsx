@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
 import { taskService } from "../features/tasks/services/taskService";
 import type { Category } from "../features/tasks/types";
 import { extractApiErrorMessage } from "../lib/api";
+import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner } from "../components/ui/States";
 import {
@@ -34,6 +36,8 @@ function countDetectedActionLines(content: string): number {
 }
 
 export function NotesPage() {
+  const navigate = useNavigate();
+  const toast = useToast();
   const [notes, setNotes] = useState<Note[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -102,8 +106,11 @@ export function NotesPage() {
       });
       setNotes((prev) => [created, ...prev]);
       applySelectedNote(created);
+      toast.success("Note created", { description: created.title });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not create note."));
+      const msg = extractApiErrorMessage(err, "Could not create note.");
+      setError(msg);
+      toast.error("Could not create note", { description: msg });
     }
   };
 
@@ -111,6 +118,9 @@ export function NotesPage() {
     if (!selectedNote) return;
     if (!title.trim()) {
       setError("Note title cannot be empty.");
+      toast.warning("Missing title", {
+        description: "Enter a title before saving your note.",
+      });
       return;
     }
     setSaving(true);
@@ -124,8 +134,11 @@ export function NotesPage() {
       });
       setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
       setNotice("Note saved.");
+      toast.success("Note saved", { description: updated.title });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not save note."));
+      const msg = extractApiErrorMessage(err, "Could not save note.");
+      setError(msg);
+      toast.error("Could not save note", { description: msg });
     } finally {
       setSaving(false);
     }
@@ -141,8 +154,13 @@ export function NotesPage() {
           .map((n) => (n.id === updated.id ? updated : n))
           .sort((a, b) => Number(b.isPinned) - Number(a.isPinned)),
       );
+      toast.info(updated.isPinned ? "Note pinned" : "Note unpinned", {
+        description: updated.title,
+      });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not update pin state."));
+      const msg = extractApiErrorMessage(err, "Could not update pin state.");
+      setError(msg);
+      toast.error("Pin update failed", { description: msg });
     }
   };
 
@@ -158,8 +176,11 @@ export function NotesPage() {
         }
         return remaining;
       });
+      toast.info("Note deleted", { description: note.title });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not delete note."));
+      const msg = extractApiErrorMessage(err, "Could not delete note.");
+      setError(msg);
+      toast.error("Could not delete note", { description: msg });
     }
   };
 
@@ -179,16 +200,25 @@ export function NotesPage() {
         categoryId: categoryId || null,
       });
       if (result.extractedCount > 0) {
-        setNotice(
-          `Created ${result.extractedCount} task${result.extractedCount === 1 ? "" : "s"} in your Tasks list.`,
-        );
+        const msg = `Created ${result.extractedCount} task${result.extractedCount === 1 ? "" : "s"} in your Tasks list.`;
+        setNotice(msg);
+        toast.success("Tasks extracted", {
+          description: msg,
+          action: {
+            label: "Open tasks",
+            onClick: () => navigate("/tasks"),
+          },
+        });
       } else {
-        setNotice(
-          'No action lines found. Prefix lines with "- [ ] " or "TODO: " to extract them as tasks.',
-        );
+        const msg =
+          'No action lines found. Prefix lines with "- [ ] " or "TODO: " to extract them as tasks.';
+        setNotice(msg);
+        toast.info("No action items found", { description: msg });
       }
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not extract tasks."));
+      const msg = extractApiErrorMessage(err, "Could not extract tasks.");
+      setError(msg);
+      toast.error("Extraction failed", { description: msg });
     } finally {
       setExtracting(false);
     }

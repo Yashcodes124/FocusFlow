@@ -28,6 +28,7 @@ import { Button } from "./ui/Button";
 import { InputField, SelectField, TextAreaField } from "./ui/FormFields";
 import { ErrorBanner } from "./ui/States";
 import { extractApiErrorMessage } from "../lib/api";
+import { useToast } from "../context/toastContextValue";
 
 interface TaskFormModalProps {
   open: boolean;
@@ -90,6 +91,7 @@ function TaskFormBody({
   onSave,
   onAttachmentsChanged,
 }: Omit<TaskFormModalProps, "open">) {
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
     () => task?.tags.map((t) => t.id) ?? [],
@@ -189,11 +191,12 @@ function TaskFormBody({
       setExistingAttachments((prev) =>
         prev.filter((item) => item.id !== attachment.id),
       );
+      toast.info("Attachment removed", { description: attachment.fileName });
       await onAttachmentsChanged?.();
     } catch (err) {
-      setAttachmentError(
-        extractApiErrorMessage(err, "Could not remove attachment."),
-      );
+      const msg = extractApiErrorMessage(err, "Could not remove attachment.");
+      setAttachmentError(msg);
+      toast.error("Could not remove attachment", { description: msg });
     } finally {
       setRemovingAttachmentId(null);
     }
@@ -207,10 +210,11 @@ function TaskFormBody({
     try {
       const blob = await taskService.downloadAttachment(task.id, attachment.id);
       triggerBlobDownload(blob, attachment.fileName);
+      toast.info("Download started", { description: attachment.fileName });
     } catch (err) {
-      setAttachmentError(
-        extractApiErrorMessage(err, "Could not download attachment."),
-      );
+      const msg = extractApiErrorMessage(err, "Could not download attachment.");
+      setAttachmentError(msg);
+      toast.error("Download failed", { description: msg });
     }
   };
 

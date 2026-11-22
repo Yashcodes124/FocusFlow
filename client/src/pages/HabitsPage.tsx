@@ -10,6 +10,7 @@ import {
   type HabitFormValues,
 } from "../features/habits/validation";
 import { extractApiErrorMessage } from "../lib/api";
+import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
 import {
@@ -35,6 +36,7 @@ const HABIT_COLORS = [
 ];
 
 export function HabitsPage() {
+  const toast = useToast();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -138,13 +140,17 @@ export function HabitsPage() {
         setHabits((prev) =>
           prev.map((h) => (h.id === editingHabit.id ? updated : h)),
         );
+        toast.success("Habit updated", { description: updated.name });
       } else {
         const created = await habitService.create(payload);
         setHabits((prev) => [...prev, created]);
+        toast.success("Habit created", { description: created.name });
       }
       setModalOpen(false);
     } catch (err) {
-      setFormError(extractApiErrorMessage(err, "Could not save habit."));
+      const msg = extractApiErrorMessage(err, "Could not save habit.");
+      setFormError(msg);
+      toast.error("Could not save habit", { description: msg });
     }
   };
 
@@ -162,8 +168,18 @@ export function HabitsPage() {
         completed: !currentlyCompleted,
       });
       setHabits((prev) => prev.map((h) => (h.id === habit.id ? updated : h)));
+      toast.success(
+        currentlyCompleted ? "Check-in removed" : "Habit checked in",
+        {
+          description: currentlyCompleted
+            ? `${habit.name} (${date})`
+            : `${habit.name} · ${updated.currentStreak}d streak`,
+        },
+      );
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not update check-in."));
+      const msg = extractApiErrorMessage(err, "Could not update check-in.");
+      setError(msg);
+      toast.error("Check-in failed", { description: msg });
     } finally {
       setBusyKey(null);
     }
@@ -174,8 +190,11 @@ export function HabitsPage() {
     try {
       await habitService.remove(habit.id);
       setHabits((prev) => prev.filter((h) => h.id !== habit.id));
+      toast.info("Habit deleted", { description: habit.name });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not delete habit."));
+      const msg = extractApiErrorMessage(err, "Could not delete habit.");
+      setError(msg);
+      toast.error("Could not delete habit", { description: msg });
     } finally {
       setBusyKey(null);
     }

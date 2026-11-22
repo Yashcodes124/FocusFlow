@@ -16,6 +16,7 @@ import {
   type HourlyPerformanceBucket,
 } from "../../features/analytics/services/analyticsService";
 import { extractApiErrorMessage } from "../../lib/api";
+import { useToast } from "../../context/toastContextValue";
 import { Button } from "../ui/Button";
 import { ErrorBanner } from "../ui/States";
 import { AnimatedNumber } from "../motion/MotionPrimitives";
@@ -72,6 +73,7 @@ export function EnergyProfileCard({
   onRetry,
 }: EnergyProfileCardProps) {
   const navigate = useNavigate();
+  const toast = useToast();
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
   const [briefing, setBriefing] = useState<DailyBriefingResponse | null>(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
@@ -124,13 +126,17 @@ export function EnergyProfileCard({
   const handleGenerateBriefing = async () => {
     setBriefingError(null);
     setBriefingLoading(true);
+    const isRefresh = Boolean(briefing);
     try {
       const res = await analyticsService.generateDailyBriefing();
       setBriefing(res);
+      toast.info(isRefresh ? "Daily briefing refreshed" : "Daily briefing ready", {
+        description: `Recommended preset: ${res.recommendedSessionLength}m`,
+      });
     } catch (err) {
-      setBriefingError(
-        extractApiErrorMessage(err, "Could not generate daily briefing."),
-      );
+      const msg = extractApiErrorMessage(err, "Could not generate daily briefing.");
+      setBriefingError(msg);
+      toast.error("Briefing unavailable", { description: msg });
     } finally {
       setBriefingLoading(false);
     }

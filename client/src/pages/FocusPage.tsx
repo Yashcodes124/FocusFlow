@@ -36,6 +36,7 @@ import {
 } from "../utils/focusTimer";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner } from "../components/ui/States";
+import { useToast } from "../context/toastContextValue";
 import {
   AnimatedNumber,
   ScrollReveal,
@@ -52,6 +53,7 @@ const MODE_LABELS: Record<FocusMode, string> = {
 
 export function FocusPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryTaskId = searchParams.get("taskId");
   const queryPresetParam = searchParams.get("preset");
@@ -232,22 +234,33 @@ export function FocusPage() {
         );
         setTimer(nextIdle);
         savePersistedTimerState(nextIdle);
-        setStatusMessage(
+        const msg =
           status === "COMPLETED"
             ? `${MODE_LABELS[currentState.mode]} session recorded.`
-            : "Session reset.",
-        );
+            : "Session reset.";
+        setStatusMessage(msg);
+        if (status === "COMPLETED") {
+          toast.success(`${MODE_LABELS[currentState.mode]} session completed`, {
+            description: currentState.taskTitle
+              ? `Linked to: ${currentState.taskTitle}`
+              : "Logged to your focus history.",
+          });
+        } else {
+          toast.info("Session cancelled", {
+            description: "Timer reset and ready for your next block.",
+          });
+        }
         await loadData();
       } catch (err) {
-        setError(
-          extractApiErrorMessage(err, "Could not save focus session."),
-        );
+        const msg = extractApiErrorMessage(err, "Could not save focus session.");
+        setError(msg);
+        toast.error("Could not save session", { description: msg });
       } finally {
         setSubmitting(false);
         completingRef.current = false;
       }
     },
-    [loadData],
+    [loadData, toast],
   );
 
   // Tick UI clock every 250ms while running (elapsed/remaining always computed from Date.now())
@@ -320,6 +333,7 @@ export function FocusPage() {
     setError(null);
     setStatusMessage(null);
     setSubmitting(true);
+    const isResuming = Boolean(timer.sessionId);
     try {
       let sessionId = timer.sessionId;
       if (!sessionId) {
@@ -333,8 +347,20 @@ export function FocusPage() {
       const now = Date.now();
       setNowMs(now);
       setTimer((prev) => transitionStartOrResume(prev, sessionId, now));
+      toast.info(
+        isResuming
+          ? "Session resumed"
+          : `${MODE_LABELS[timer.mode]} session started`,
+        {
+          description: timer.taskTitle
+            ? timer.taskTitle
+            : `${Math.round(timer.plannedSeconds / 60)}m block active.`,
+        },
+      );
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not start focus session."));
+      const msg = extractApiErrorMessage(err, "Could not start focus session.");
+      setError(msg);
+      toast.error("Could not start session", { description: msg });
     } finally {
       setSubmitting(false);
     }
@@ -344,6 +370,9 @@ export function FocusPage() {
     const now = Date.now();
     setNowMs(now);
     setTimer((prev) => transitionPause(prev, now));
+    toast.info("Session paused", {
+      description: "Resume whenever you are ready.",
+    });
   };
 
   const handleReset = async () => {
@@ -359,6 +388,7 @@ export function FocusPage() {
         ),
       );
       setStatusMessage(null);
+      toast.info("Timer reset");
     }
   };
 
@@ -368,9 +398,9 @@ export function FocusPage() {
     const next = createIdleTimerState("FOCUS", minutes, timer.taskId, timer.taskTitle);
     setTimer(next);
     savePersistedTimerState(next);
-    setStatusMessage(
-      `Preset switched to ${minutes}m ${minutes === 50 ? "deep-work block" : "micro-sprint"}.`,
-    );
+    const msg = `Preset switched to ${minutes}m ${minutes === 50 ? "deep-work block" : "micro-sprint"}.`;
+    setStatusMessage(msg);
+    toast.success("Adaptive preset applied", { description: msg });
   };
 
   const showSlumpOrRiskBanner = Boolean(

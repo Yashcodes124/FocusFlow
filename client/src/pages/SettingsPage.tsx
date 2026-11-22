@@ -10,6 +10,7 @@ import {
 import { taskService } from "../features/tasks/services/taskService";
 import type { Category, Tag } from "../features/tasks/types";
 import { extractApiErrorMessage } from "../lib/api";
+import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { InputField, SelectField } from "../components/ui/FormFields";
 import { ErrorBanner } from "../components/ui/States";
@@ -18,6 +19,7 @@ const SWATCHES = ["#2563EB", "#0D9488", "#16A34A", "#D97706", "#DC2626", "#47556
 
 export function SettingsPage() {
   const { user, updateProfile } = useAuth();
+  const toast = useToast();
   const [profileSaved, setProfileSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,8 +93,13 @@ export function SettingsPage() {
         longBreakMinutes: Number(values.longBreakMinutes),
       });
       setProfileSaved(true);
+      toast.success("Preferences saved", {
+        description: "Your profile and timer defaults are up to date.",
+      });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not update profile."));
+      const msg = extractApiErrorMessage(err, "Could not update profile.");
+      setError(msg);
+      toast.error("Save failed", { description: msg });
     }
   };
 
@@ -108,8 +115,11 @@ export function SettingsPage() {
       );
       setCategories((prev) => [...prev, created]);
       setNewCategoryName("");
+      toast.success("Category created", { description: created.name });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not create category."));
+      const msg = extractApiErrorMessage(err, "Could not create category.");
+      setError(msg);
+      toast.error("Could not create category", { description: msg });
     } finally {
       setTaxonomyBusy(false);
     }
@@ -117,11 +127,15 @@ export function SettingsPage() {
 
   const handleDeleteCategory = async (id: string) => {
     setError(null);
+    const target = categories.find((c) => c.id === id);
     try {
       await taskService.deleteCategory(id);
       setCategories((prev) => prev.filter((c) => c.id !== id));
+      toast.info("Category deleted", { description: target?.name });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not delete category."));
+      const msg = extractApiErrorMessage(err, "Could not delete category.");
+      setError(msg);
+      toast.error("Could not delete category", { description: msg });
     }
   };
 
@@ -134,8 +148,11 @@ export function SettingsPage() {
       const created = await taskService.createTag(newTagName.trim(), "#475569");
       setTags((prev) => [...prev, created]);
       setNewTagName("");
+      toast.success("Tag created", { description: `#${created.name}` });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not create tag."));
+      const msg = extractApiErrorMessage(err, "Could not create tag.");
+      setError(msg);
+      toast.error("Could not create tag", { description: msg });
     } finally {
       setTaxonomyBusy(false);
     }
@@ -143,11 +160,17 @@ export function SettingsPage() {
 
   const handleDeleteTag = async (id: string) => {
     setError(null);
+    const target = tags.find((t) => t.id === id);
     try {
       await taskService.deleteTag(id);
       setTags((prev) => prev.filter((t) => t.id !== id));
+      toast.info("Tag deleted", {
+        description: target ? `#${target.name}` : undefined,
+      });
     } catch (err) {
-      setError(extractApiErrorMessage(err, "Could not delete tag."));
+      const msg = extractApiErrorMessage(err, "Could not delete tag.");
+      setError(msg);
+      toast.error("Could not delete tag", { description: msg });
     }
   };
 
