@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, Clock, RotateCcw, Sparkles } from "lucide-react";
 import type {
   AiDecomposeResponse,
@@ -13,6 +14,8 @@ import { extractApiErrorMessage } from "../lib/api";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { ErrorBanner } from "./ui/States";
+import { StaggerGroup, StaggerItem } from "./motion/MotionPrimitives";
+import { FOCUS_EASE } from "./motion/motionTokens";
 
 interface EditableSubtask {
   key: string;
@@ -317,57 +320,75 @@ export function AiDecomposeModal({
           />
         )}
 
-        {isGenerating && <DecomposeLoadingSkeleton />}
+        <AnimatePresence mode="wait">
+          {isGenerating && (
+            <motion.div
+              key="decompose-loading"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: FOCUS_EASE }}
+            >
+              <DecomposeLoadingSkeleton />
+            </motion.div>
+          )}
 
-        {!isGenerating && result && drafts.length > 0 && (
-          <div className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-            {/* Strategy summary */}
-            <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 dark:border-blue-900/60 dark:bg-blue-950/30">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Execution strategy
-                </span>
-                <span className="font-mono text-xs tabular-nums text-blue-700/80 dark:text-blue-300/80">
-                  Context: {result.workspaceContext.pendingTaskCount} pending ·{" "}
-                  {result.workspaceContext.categoriesCount}{" "}
-                  {result.workspaceContext.categoriesCount === 1
-                    ? "category"
-                    : "categories"}
-                </span>
+          {!isGenerating && result && drafts.length > 0 && (
+            <motion.div
+              key="decompose-results"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.28, ease: FOCUS_EASE }}
+              className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800"
+            >
+              {/* Strategy summary */}
+              <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 dark:border-blue-900/60 dark:bg-blue-950/30">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Execution strategy
+                  </span>
+                  <span className="font-mono text-xs tabular-nums text-blue-700/80 dark:text-blue-300/80">
+                    Context: {result.workspaceContext.pendingTaskCount} pending ·{" "}
+                    {result.workspaceContext.categoriesCount}{" "}
+                    {result.workspaceContext.categoriesCount === 1
+                      ? "category"
+                      : "categories"}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {result.strategySummary}
+                </p>
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                {result.strategySummary}
-              </p>
-            </div>
 
-            {/* Subtask list header */}
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                Review and customize subtasks before adding them to your list
-              </p>
-              <button
-                type="button"
-                onClick={handleToggleAll}
-                className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
-              >
-                {selectedDrafts.length === drafts.length
-                  ? "Deselect all"
-                  : "Select all"}
-              </button>
-            </div>
-
-            {/* Interactive subtask preview cards */}
-            <div className="space-y-2.5">
-              {drafts.map((item, idx) => (
-                <div
-                  key={item.key}
-                  className={`rounded-xl border p-3.5 transition-opacity ${
-                    item.selected
-                      ? "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/60"
-                      : "border-slate-200/70 bg-slate-50/60 opacity-60 dark:border-slate-800/60 dark:bg-slate-900/40"
-                  }`}
+              {/* Subtask list header */}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Review and customize subtasks before adding them to your list
+                </p>
+                <button
+                  type="button"
+                  onClick={handleToggleAll}
+                  className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
                 >
+                  {selectedDrafts.length === drafts.length
+                    ? "Deselect all"
+                    : "Select all"}
+                </button>
+              </div>
+
+              {/* Interactive subtask preview cards */}
+              <StaggerGroup immediate className="space-y-2.5">
+                {drafts.map((item, idx) => (
+                  <StaggerItem
+                    key={item.key}
+                    className={`rounded-xl border p-3.5 transition-opacity ${
+                      item.selected
+                        ? "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/60"
+                        : "border-slate-200/70 bg-slate-50/60 opacity-60 dark:border-slate-800/60 dark:bg-slate-900/40"
+                    }`}
+                  >
                   <div className="flex items-start gap-3">
                     <input
                       type="checkbox"
@@ -492,9 +513,9 @@ export function AiDecomposeModal({
                       </div>
                     </div>
                   </div>
-                </div>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
 
             {hasInvalidSelectedTitle && (
               <p className="text-xs text-red-600 dark:text-red-400">
@@ -531,8 +552,9 @@ export function AiDecomposeModal({
                 </Button>
               </div>
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </Modal>
   );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   CheckCircle2,
   ListPlus,
@@ -17,6 +18,11 @@ import type { Category } from "../features/tasks/types";
 import { extractApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner } from "../components/ui/States";
+import {
+  ListRowMotion,
+  ScrollReveal,
+} from "../components/motion/MotionPrimitives";
+import { FOCUS_EASE, SPRING_TAB } from "../components/motion/motionTokens";
 
 const ACTION_LINE_RE =
   /^\s*(?:[-*+]\s*)?(?:\[\s\]\s+|(?:TODO|ACTION|TASK|FOLLOW[\s-]?UP)\s*:\s*)(.+)$/i;
@@ -192,37 +198,46 @@ export function NotesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Notes
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Capture meeting notes and turn <code className="font-mono text-xs">- [ ]</code> or{" "}
-            <code className="font-mono text-xs">TODO:</code> lines into tasks.
-          </p>
-        </div>
+      <ScrollReveal immediate yOffset={10}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              Notes
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Capture meeting notes and turn <code className="font-mono text-xs">- [ ]</code> or{" "}
+              <code className="font-mono text-xs">TODO:</code> lines into tasks.
+            </p>
+          </div>
 
-        <Button onClick={handleCreateNote}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New note
-        </Button>
-      </div>
+          <Button onClick={handleCreateNote}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New note
+          </Button>
+        </div>
+      </ScrollReveal>
 
       {error && <ErrorBanner message={error} onRetry={loadNotes} />}
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{notice}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {notice && (
+          <motion.div
+            key={notice}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: FOCUS_EASE }}
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{notice}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Sidebar List */}
-        <div className="space-y-3 lg:col-span-4">
+        <ScrollReveal immediate delay={0.04} className="space-y-3 lg:col-span-4">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -256,65 +271,84 @@ export function NotesPage() {
               }
             />
           ) : (
-            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-              {notes.map((note) => {
-                const active = note.id === selectedId;
-                return (
-                  <div
-                    key={note.id}
-                    className={`flex items-start justify-between gap-2 px-3.5 py-3 transition-colors ${
-                      active
-                        ? "bg-blue-50/70 dark:bg-blue-950/40"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        applySelectedNote(note);
-                        setNotice(null);
-                      }}
-                      className="min-w-0 flex-1 text-left focus-visible:outline-none"
-                    >
-                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                        {note.title}
-                      </p>
-                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                        {note.content.trim() || "Empty note"}
-                      </p>
-                      <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-400">
-                        {new Date(note.updatedAt).toLocaleDateString()}
-                        {note.category ? ` · ${note.category.name}` : ""}
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePin(note)}
-                      aria-label={
-                        note.isPinned
-                          ? `Unpin "${note.title}"`
-                          : `Pin "${note.title}"`
-                      }
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
-                        note.isPinned
-                          ? "text-blue-600 dark:text-blue-400"
-                          : "text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+            <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+              <AnimatePresence initial={false}>
+                {notes.map((note, idx) => {
+                  const active = note.id === selectedId;
+                  return (
+                    <ListRowMotion
+                      key={note.id}
+                      delay={Math.min(idx * 0.04, 0.2)}
+                      className={`relative flex items-start justify-between gap-2 px-3.5 py-3 transition-colors ${
+                        active
+                          ? ""
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                       }`}
                     >
-                      <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                );
-              })}
+                      {active && (
+                        <motion.span
+                          layoutId="notes-active-item-bg"
+                          transition={SPRING_TAB}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-blue-50/75 dark:bg-blue-950/40"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applySelectedNote(note);
+                          setNotice(null);
+                        }}
+                        className="relative z-10 min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none"
+                      >
+                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {note.title}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                          {note.content.trim() || "Empty note"}
+                        </p>
+                        <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-400">
+                          {new Date(note.updatedAt).toLocaleDateString()}
+                          {note.category ? ` · ${note.category.name}` : ""}
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePin(note)}
+                        aria-label={
+                          note.isPinned
+                            ? `Unpin "${note.title}"`
+                            : `Pin "${note.title}"`
+                        }
+                        className={`relative z-10 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                          note.isPinned
+                            ? "text-blue-600 dark:text-blue-400"
+                            : "text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </ListRowMotion>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           )}
-        </div>
+        </ScrollReveal>
 
         {/* Editor Panel */}
-        <div className="lg:col-span-8">
-          {selectedNote ? (
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <ScrollReveal immediate delay={0.08} className="lg:col-span-8">
+          <AnimatePresence mode="wait">
+            {selectedNote ? (
+              <motion.div
+                key={selectedNote.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: FOCUS_EASE }}
+                className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+              >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <label htmlFor="note-title-input" className="sr-only">
                   Note title
@@ -386,14 +420,23 @@ export function NotesPage() {
                   Delete note
                 </Button>
               </div>
-            </div>
-          ) : (
-            <EmptyState
-              title="Select or create a note"
-              description="Choose a note from the list or start a new one to write and extract tasks."
-            />
-          )}
-        </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="notes-empty-editor"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18, ease: FOCUS_EASE }}
+              >
+                <EmptyState
+                  title="Select or create a note"
+                  description="Choose a note from the list or start a new one to write and extract tasks."
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </ScrollReveal>
       </div>
     </div>
   );

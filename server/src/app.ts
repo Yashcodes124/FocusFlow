@@ -18,6 +18,7 @@ import focusRoutes from "./routes/focus.routes.js";
 import noteRoutes from "./routes/note.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import aiRoutes from "./routes/ai.routes.js";
+import analyticsRoutes from "./routes/analytics.routes.js";
 
 validateEnvironment();
 
@@ -85,6 +86,7 @@ app.use("/api/focus", focusRoutes);
 app.use("/api/notes", noteRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 // 404 for unknown API paths
 app.use("/api", notFoundMiddleware);

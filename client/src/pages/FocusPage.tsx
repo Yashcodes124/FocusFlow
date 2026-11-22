@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, Pause, Play, RotateCcw } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Pause,
+  Play,
+  RotateCcw,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import {
   focusService,
   type FocusOverview,
 } from "../features/focus/services/focusService";
+import {
+  analyticsService,
+  type EnergyProfile,
+} from "../features/analytics/services/analyticsService";
 import { taskService } from "../features/tasks/services/taskService";
 import type { Task } from "../features/tasks/types";
 import { extractApiErrorMessage } from "../lib/api";
@@ -24,6 +36,13 @@ import {
 } from "../utils/focusTimer";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner } from "../components/ui/States";
+import {
+  AnimatedNumber,
+  ScrollReveal,
+  StaggerGroup,
+  StaggerItem,
+} from "../components/motion/MotionPrimitives";
+import { FOCUS_EASE, SPRING_TAB } from "../components/motion/motionTokens";
 
 const MODE_LABELS: Record<FocusMode, string> = {
   FOCUS: "Focus",
@@ -33,8 +52,9 @@ const MODE_LABELS: Record<FocusMode, string> = {
 
 export function FocusPage() {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryTaskId = searchParams.get("taskId");
+  const queryPresetParam = searchParams.get("preset");
 
   const defaultDurations: Record<FocusMode, number> = {
     FOCUS: user?.focusDurationMinutes ?? 25,
@@ -42,8 +62,22 @@ export function FocusPage() {
     LONG_BREAK: user?.longBreakMinutes ?? 15,
   };
 
+  const initialPresetMinutes =
+    queryPresetParam === "25" ? 25 : queryPresetParam === "50" ? 50 : null;
+
   const [timer, setTimer] = useState<PersistedTimerState>(() => {
     const saved = loadPersistedTimerState();
+    if (saved && (saved.running || saved.sessionId)) return saved;
+    if (initialPresetMinutes) {
+      const next = createIdleTimerState(
+        "FOCUS",
+        initialPresetMinutes,
+        saved?.taskId ?? null,
+        saved?.taskTitle ?? null,
+      );
+      savePersistedTimerState(next);
+      return next;
+    }
     if (saved) return saved;
     return createIdleTimerState("FOCUS", defaultDurations.FOCUS);
   });
@@ -54,8 +88,13 @@ export function FocusPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [openTasks, setOpenTasks] = useState<Task[]>([]);
   const [overview, setOverview] = useState<FocusOverview | null>(null);
+  const [energyProfile, setEnergyProfile] = useState<EnergyProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(() =>
+    initialPresetMinutes
+      ? `Applied adaptive ${initialPresetMinutes}m ${initialPresetMinutes === 50 ? "deep-work" : "micro-sprint"} preset.`
+      : null,
+  );
   const [submitting, setSubmitting] = useState(false);
 
   const completingRef = useRef(false);
@@ -63,11 +102,15 @@ export function FocusPage() {
   const loadData = useCallback(async () => {
     setError(null);
     try {
-      const [focusData, tasksResult] = await Promise.all([
+      const [focusData, tasksResult, energyData] = await Promise.all([
         focusService.getOverview(),
         taskService.list({ limit: 50, sortBy: "dueDate", sortOrder: "asc" }),
+        analyticsService.getEnergyProfile().catch(() => null),
       ]);
       setOverview(focusData);
+      if (energyData) {
+        setEnergyProfile(energyData);
+      }
       const activeTasks = tasksResult.data.filter(
         (t) => t.status !== "COMPLETED",
       );
@@ -94,10 +137,14 @@ export function FocusPage() {
     Promise.all([
       focusService.getOverview(),
       taskService.list({ limit: 50, sortBy: "dueDate", sortOrder: "asc" }),
+      analyticsService.getEnergyProfile().catch(() => null),
     ])
-      .then(([focusData, tasksResult]) => {
+      .then(([focusData, tasksResult, energyData]) => {
         if (!active) return;
         setOverview(focusData);
+        if (energyData) {
+          setEnergyProfile(energyData);
+        }
         const activeTasks = tasksResult.data.filter(
           (t) => t.status !== "COMPLETED",
         );
@@ -127,6 +174,14 @@ export function FocusPage() {
       active = false;
     };
   }, [queryTaskId]);
+
+  // Clean ?preset=25|50 from URL after lazy state initialization
+  useEffect(() => {
+    if (!queryPresetParam) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("preset");
+    setSearchParams(nextParams, { replace: true });
+  }, [queryPresetParam, searchParams, setSearchParams]);
 
   // Persist timer changes so page reload preserves exact timestamp-based remaining time
   useEffect(() => {
@@ -307,65 +362,190 @@ export function FocusPage() {
     }
   };
 
+  const handleApplyAdaptivePreset = (minutes: 25 | 50) => {
+    if (timer.running || timer.sessionId) return;
+    setCustomMinutes(minutes);
+    const next = createIdleTimerState("FOCUS", minutes, timer.taskId, timer.taskTitle);
+    setTimer(next);
+    savePersistedTimerState(next);
+    setStatusMessage(
+      `Preset switched to ${minutes}m ${minutes === 50 ? "deep-work block" : "micro-sprint"}.`,
+    );
+  };
+
+  const showSlumpOrRiskBanner = Boolean(
+    energyProfile &&
+      energyProfile.totalSessions30d > 0 &&
+      (energyProfile.isInSlumpWindow || energyProfile.highAbandonmentRisk),
+  );
+
+  const showPeakBanner = Boolean(
+    energyProfile &&
+      !showSlumpOrRiskBanner &&
+      energyProfile.hasEnoughData &&
+      energyProfile.isInPeakWindow &&
+      energyProfile.recommendedSessionLength === 50,
+  );
+
+  const adaptiveBanner = showSlumpOrRiskBanner
+    ? {
+        tone: "warning" as const,
+        recommendedMinutes: 25 as const,
+        headline: energyProfile!.isInSlumpWindow
+          ? `Energy dip detected (${energyProfile!.slumpWindow?.label ?? "current window"}) — switch to a 25m micro-sprint`
+          : `Higher session drop-off detected (${energyProfile!.recent7dAbandonedRate}% cancelled in 7d) — try a 25m micro-sprint`,
+        subtext: energyProfile!.actionableInsight,
+      }
+    : showPeakBanner
+      ? {
+          tone: "peak" as const,
+          recommendedMinutes: 50 as const,
+          headline: `Peak focus window active (${energyProfile!.peakWindow?.label}) — ready for a 50m deep-work block`,
+          subtext: energyProfile!.actionableInsight,
+        }
+      : null;
+
+  const isPresetAlreadyApplied =
+    adaptiveBanner !== null &&
+    timer.mode === "FOCUS" &&
+    Math.round(timer.plannedSeconds / 60) === adaptiveBanner.recommendedMinutes;
+
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          Focus mode
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Run distraction-free work blocks linked to a single task. Timer state
-          survives page refreshes.
-        </p>
-      </div>
+      <ScrollReveal immediate yOffset={10}>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            Focus mode
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Run distraction-free work blocks linked to a single task. Timer state
+            survives page refreshes.
+          </p>
+        </div>
+      </ScrollReveal>
 
       {error && <ErrorBanner message={error} onRetry={loadData} />}
 
-      {statusMessage && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{statusMessage}</span>
-        </div>
-      )}
+      {/* Contextual Adaptive Burnout & Energy Banner */}
+      <AnimatePresence initial={false}>
+        {adaptiveBanner && (
+          <motion.div
+            key={adaptiveBanner.headline}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.26, ease: FOCUS_EASE }}
+            role="region"
+            aria-label="Adaptive energy recommendation"
+            data-testid="focus-energy-banner"
+            className={`flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
+              adaptiveBanner.tone === "warning"
+                ? "border-amber-200 bg-amber-50/80 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100"
+                : "border-blue-200 bg-blue-50/70 text-slate-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-slate-100"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {adaptiveBanner.tone === "warning" ? (
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Activity
+                  className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                  aria-hidden="true"
+                />
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{adaptiveBanner.headline}</p>
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                  {adaptiveBanner.subtext}
+                </p>
+              </div>
+            </div>
+
+            <Button
+              size="sm"
+              variant={isPresetAlreadyApplied ? "ghost" : "secondary"}
+              disabled={
+                Boolean(timer.running || timer.sessionId) ||
+                isPresetAlreadyApplied
+              }
+              onClick={() =>
+                handleApplyAdaptivePreset(adaptiveBanner.recommendedMinutes)
+              }
+              data-testid="apply-recommended-preset"
+              className="shrink-0 self-start sm:self-center"
+            >
+              {isPresetAlreadyApplied
+                ? `${adaptiveBanner.recommendedMinutes}m preset active`
+                : `Apply ${adaptiveBanner.recommendedMinutes}m preset`}
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {statusMessage && (
+          <motion.div
+            key={statusMessage}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: FOCUS_EASE }}
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{statusMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Main Timer Surface */}
-        <section
-          aria-label="Focus timer"
-          className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900 lg:col-span-7"
-        >
-          {/* Mode Tabs */}
-          <div
-            role="tablist"
-            aria-label="Session mode"
-            className="inline-flex w-full rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
+        <ScrollReveal immediate delay={0.04} className="lg:col-span-7">
+          <section
+            aria-label="Focus timer"
+            className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
           >
-            {(["FOCUS", "SHORT_BREAK", "LONG_BREAK"] as FocusMode[]).map(
-              (mode) => {
-                const active = timer.mode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    disabled={timer.running}
-                    onClick={() => handleSelectMode(mode)}
-                    className={`min-h-[36px] flex-1 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
-                      active
-                        ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                    }`}
-                  >
-                    {MODE_LABELS[mode]}
-                  </button>
-                );
-              },
-            )}
-          </div>
+            {/* Mode Tabs with Shared-Element Gliding Indicator */}
+            <div
+              role="tablist"
+              aria-label="Session mode"
+              className="inline-flex w-full rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
+            >
+              {(["FOCUS", "SHORT_BREAK", "LONG_BREAK"] as FocusMode[]).map(
+                (mode) => {
+                  const active = timer.mode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      disabled={timer.running}
+                      onClick={() => handleSelectMode(mode)}
+                      className={`relative min-h-[36px] flex-1 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
+                        active
+                          ? "text-slate-900 dark:text-slate-100"
+                          : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="focus-mode-tab-indicator"
+                          transition={SPRING_TAB}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
+                        />
+                      )}
+                      <span className="relative z-10">{MODE_LABELS[mode]}</span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
 
           {/* Clock Display */}
           <div className="my-10 text-center">
@@ -478,77 +658,108 @@ export function FocusPage() {
             </div>
           </div>
         </section>
+        </ScrollReveal>
 
         {/* Right Column: Real Stats & Recent Sessions */}
         <div className="space-y-6 lg:col-span-5">
-          <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-            <div className="p-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Today</p>
-              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                {overview ? formatMinutesHuman(overview.todayFocusMinutes) : "—"}
-              </p>
-            </div>
-            <div className="p-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Sessions
-              </p>
-              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                {overview ? overview.todayCompletedSessions : "—"}
-              </p>
-            </div>
-            <div className="p-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                7 days
-              </p>
-              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                {overview
-                  ? formatMinutesHuman(overview.weeklyFocusMinutes)
-                  : "—"}
-              </p>
-            </div>
-          </div>
-
-          <section aria-labelledby="recent-sessions-heading" className="space-y-3">
-            <h2
-              id="recent-sessions-heading"
-              className="text-sm font-semibold text-slate-900 dark:text-slate-100"
-            >
-              Recent sessions
-            </h2>
-
-            {!overview || overview.recentSessions.length === 0 ? (
-              <EmptyState
-                title="No focus sessions logged yet"
-                description="Start a timer and complete a session to see your real deep-work history here."
-              />
-            ) : (
-              <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-                {overview.recentSessions.slice(0, 8).map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900 dark:text-slate-100">
-                        {s.taskTitle || MODE_LABELS[s.sessionType]}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {MODE_LABELS[s.sessionType]} ·{" "}
-                        {s.status === "COMPLETED"
-                          ? "Completed"
-                          : s.status === "CANCELLED"
-                            ? "Cancelled"
-                            : "In progress"}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
-                      {Math.max(1, Math.round(s.actualSeconds / 60))}m
-                    </span>
-                  </div>
-                ))}
+          <ScrollReveal immediate delay={0.08}>
+            <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+              <div className="p-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Today</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  {overview ? (
+                    <AnimatedNumber
+                      value={overview.todayFocusMinutes}
+                      format={(v) => formatMinutesHuman(Math.round(v))}
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </p>
               </div>
-            )}
-          </section>
+              <div className="p-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Sessions
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  {overview ? (
+                    <AnimatedNumber value={overview.todayCompletedSessions} />
+                  ) : (
+                    "—"
+                  )}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  7 days
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  {overview ? (
+                    <AnimatedNumber
+                      value={overview.weeklyFocusMinutes}
+                      format={(v) => formatMinutesHuman(Math.round(v))}
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </p>
+              </div>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal delay={0.1}>
+            <section aria-labelledby="recent-sessions-heading" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="recent-sessions-heading"
+                  className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+                >
+                  Recent sessions
+                </h2>
+                {energyProfile && energyProfile.totalSessions30d > 0 && (
+                  <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                    Capacity {energyProfile.cognitiveCapacityScore}/100
+                  </span>
+                )}
+              </div>
+
+              {!overview || overview.recentSessions.length === 0 ? (
+                <EmptyState
+                  title="No focus sessions logged yet"
+                  description="Start a timer and complete a session to see your real deep-work history here."
+                />
+              ) : (
+                <StaggerGroup
+                  immediate
+                  className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  {overview.recentSessions.slice(0, 8).map((s) => (
+                    <StaggerItem
+                      key={s.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                          {s.taskTitle || MODE_LABELS[s.sessionType]}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {MODE_LABELS[s.sessionType]} ·{" "}
+                          {s.status === "COMPLETED"
+                            ? "Completed"
+                            : s.status === "CANCELLED"
+                              ? "Cancelled"
+                              : "In progress"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
+                        {Math.max(1, Math.round(s.actualSeconds / 60))}m
+                      </span>
+                    </StaggerItem>
+                  ))}
+                </StaggerGroup>
+              )}
+            </section>
+          </ScrollReveal>
         </div>
       </div>
     </div>

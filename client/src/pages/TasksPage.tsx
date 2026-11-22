@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { isCancel } from "axios";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   Download,
@@ -47,6 +48,16 @@ import { Modal } from "../components/ui/Modal";
 import { TaskFormModal } from "../components/TaskFormModal";
 import { AiDecomposeModal } from "../components/AiDecomposeModal";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
+import {
+  AnimatedNumber,
+  ListRowMotion,
+  ScrollReveal,
+} from "../components/motion/MotionPrimitives";
+import {
+  FOCUS_EASE,
+  SPRING_TAB,
+  TACTILE_TAP,
+} from "../components/motion/motionTokens";
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
   const segments = splitHighlightSegments(text, query);
@@ -435,91 +446,104 @@ export function TasksPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Tasks
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            <span className="font-mono tabular-nums">{displayedTotal}</span>{" "}
-            {displayedTotal === 1 ? "task" : "tasks"} matching your current view
-          </p>
-        </div>
+      <ScrollReveal immediate yOffset={10}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              Tasks
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              <span className="font-mono tabular-nums">
+                <AnimatedNumber value={displayedTotal} />
+              </span>{" "}
+              {displayedTotal === 1 ? "task" : "tasks"} matching your current view
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => setAiModalOpen(true)}
-          >
-            <Sparkles
-              className="h-4 w-4 text-blue-600 dark:text-blue-400"
-              aria-hidden="true"
-            />
-            AI Break Down Goal
-            <kbd
-              aria-hidden="true"
-              className="ml-1 hidden rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-[10px] font-normal text-slate-500 lg:inline dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setAiModalOpen(true)}
             >
-              Alt+A
-            </kbd>
-          </Button>
-          <Button
-            onClick={() => {
-              setEditingTask(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New task
-            <kbd
-              aria-hidden="true"
-              className="ml-1 hidden rounded border border-white/25 bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-normal text-white/90 lg:inline"
+              <Sparkles
+                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                aria-hidden="true"
+              />
+              AI Break Down Goal
+              <kbd
+                aria-hidden="true"
+                className="ml-1 hidden rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-[10px] font-normal text-slate-500 lg:inline dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+              >
+                Alt+A
+              </kbd>
+            </Button>
+            <Button
+              onClick={() => {
+                setEditingTask(null);
+                setFormOpen(true);
+              }}
             >
-              N
-            </kbd>
-          </Button>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New task
+              <kbd
+                aria-hidden="true"
+                className="ml-1 hidden rounded border border-white/25 bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-normal text-white/90 lg:inline"
+              >
+                N
+              </kbd>
+            </Button>
+          </div>
         </div>
-      </div>
+      </ScrollReveal>
 
       {/* Filter & Search Toolbar */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          {/* Status segmented tabs */}
-          <div
-            role="tablist"
-            aria-label="Filter by status"
-            className="inline-flex w-full overflow-x-auto rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
-          >
-            {(
-              [
-                { value: "", label: "All" },
-                { value: "TODO", label: "To do" },
-                { value: "IN_PROGRESS", label: "In progress" },
-                { value: "COMPLETED", label: "Completed" },
-              ] as const
-            ).map((tab) => {
-              const active = statusFilter === tab.value;
-              return (
-                <button
-                  key={tab.value || "all"}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setStatusFilter(tab.value);
-                    setPage(1);
-                  }}
-                  className={`min-h-[34px] rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    active
-                      ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+      <ScrollReveal immediate delay={0.04}>
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            {/* Status segmented tabs with shared-element gliding indicator */}
+            <div
+              role="tablist"
+              aria-label="Filter by status"
+              className="inline-flex w-full overflow-x-auto rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
+            >
+              {(
+                [
+                  { value: "", label: "All" },
+                  { value: "TODO", label: "To do" },
+                  { value: "IN_PROGRESS", label: "In progress" },
+                  { value: "COMPLETED", label: "Completed" },
+                ] as const
+              ).map((tab) => {
+                const active = statusFilter === tab.value;
+                return (
+                  <button
+                    key={tab.value || "all"}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setStatusFilter(tab.value);
+                      setPage(1);
+                    }}
+                    className={`relative min-h-[34px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                      active
+                        ? "text-slate-900 dark:text-slate-100"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="tasks-status-tab-indicator"
+                        transition={SPRING_TAB}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
           {/* Real-time search input (filters by title & description) */}
           <div className="relative w-full md:max-w-sm">
@@ -659,50 +683,58 @@ export function TasksPage() {
             <option value="title:asc">Title (A–Z)</option>
           </select>
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="ml-auto text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-      </div>
-
-      {error && <ErrorBanner message={error} onRetry={() => loadTasks()} />}
-
-      {bulkNotice && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"
-        >
-          <span>{bulkNotice}</span>
-          <div className="flex items-center gap-3">
             {hasActiveFilters && (
               <button
                 type="button"
-                onClick={() => {
-                  resetFilters();
-                  setBulkNotice(null);
-                }}
-                className="text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+                onClick={resetFilters}
+                className="ml-auto text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
               >
-                Show all tasks
+                Clear filters
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setBulkNotice(null)}
-              aria-label="Dismiss notification"
-              className="text-emerald-700 hover:opacity-80 dark:text-emerald-300"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
         </div>
-      )}
+      </ScrollReveal>
+
+      {error && <ErrorBanner message={error} onRetry={() => loadTasks()} />}
+
+      <AnimatePresence>
+        {bulkNotice && (
+          <motion.div
+            key={bulkNotice}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: FOCUS_EASE }}
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"
+          >
+            <span>{bulkNotice}</span>
+            <div className="flex items-center gap-3">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFilters();
+                    setBulkNotice(null);
+                  }}
+                  className="text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+                >
+                  Show all tasks
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setBulkNotice(null)}
+                aria-label="Dismiss notification"
+                className="text-emerald-700 hover:opacity-80 dark:text-emerald-300"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Task List */}
       {initialLoading ? (
@@ -756,42 +788,45 @@ export function TasksPage() {
       ) : (
         <div
           aria-busy={isRefreshing}
-          className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+          className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
         >
-          {visibleTasks.map((task) => {
-            const completed = task.status === "COMPLETED";
-            const overdue = isTaskOverdue(task.dueDate, task.status);
-            const pStyle = PRIORITY_STYLES[task.priority];
-            const descriptionSnippet = getDescriptionSnippet(
-              task.description,
-              searchQuery,
-            );
+          <AnimatePresence initial={false}>
+            {visibleTasks.map((task, idx) => {
+              const completed = task.status === "COMPLETED";
+              const overdue = isTaskOverdue(task.dueDate, task.status);
+              const pStyle = PRIORITY_STYLES[task.priority];
+              const descriptionSnippet = getDescriptionSnippet(
+                task.description,
+                searchQuery,
+              );
 
-            return (
-              <div
-                key={task.id}
-                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-slate-800/40"
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <button
-                    type="button"
-                    disabled={busyId === task.id}
-                    onClick={() => handleToggle(task)}
-                    aria-label={
-                      completed
-                        ? `Mark "${task.title}" incomplete`
-                        : `Mark "${task.title}" complete`
-                    }
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                      completed
-                        ? "border-emerald-600 bg-emerald-600 text-white"
-                        : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
-                    }`}
-                  >
-                    {completed && (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
+              return (
+                <ListRowMotion
+                  key={task.id}
+                  delay={Math.min(idx * 0.035, 0.25)}
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-slate-800/40"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <motion.button
+                      type="button"
+                      whileTap={TACTILE_TAP}
+                      disabled={busyId === task.id}
+                      onClick={() => handleToggle(task)}
+                      aria-label={
+                        completed
+                          ? `Mark "${task.title}" incomplete`
+                          : `Mark "${task.title}" complete`
+                      }
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                        completed
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
+                      }`}
+                    >
+                      {completed && (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </motion.button>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -922,9 +957,10 @@ export function TasksPage() {
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-            );
-          })}
+                </ListRowMotion>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
 

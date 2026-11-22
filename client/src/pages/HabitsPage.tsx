@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AnimatePresence, motion } from "framer-motion";
 import { Check, Flame, Pencil, Plus, Trash2, Trophy } from "lucide-react";
 import { habitService } from "../features/habits/services/habitService";
 import type { Habit } from "../features/habits/types";
@@ -17,6 +18,12 @@ import {
   TextAreaField,
 } from "../components/ui/FormFields";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
+import {
+  AnimatedNumber,
+  ListRowMotion,
+  ScrollReveal,
+} from "../components/motion/MotionPrimitives";
+import { TACTILE_TAP } from "../components/motion/motionTokens";
 
 const HABIT_COLORS = [
   "#2563EB",
@@ -182,25 +189,29 @@ export function HabitsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Habits
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            <span className="font-mono tabular-nums">
-              {completedTodayCount}/{habits.length}
-            </span>{" "}
-            completed today · Longest streak:{" "}
-            <span className="font-mono tabular-nums">{longestStreak}d</span>
-          </p>
-        </div>
+      <ScrollReveal immediate yOffset={10}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              Habits
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              <span className="font-mono tabular-nums">
+                <AnimatedNumber value={completedTodayCount} />/{habits.length}
+              </span>{" "}
+              completed today · Longest streak:{" "}
+              <span className="font-mono tabular-nums">
+                <AnimatedNumber value={longestStreak} />d
+              </span>
+            </p>
+          </div>
 
-        <Button onClick={openCreateModal}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New habit
-        </Button>
-      </div>
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New habit
+          </Button>
+        </div>
+      </ScrollReveal>
 
       {error && <ErrorBanner message={error} onRetry={loadHabits} />}
 
@@ -218,41 +229,45 @@ export function HabitsPage() {
           }
         />
       ) : (
-        <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-          {habits.map((habit) => {
-            const todayEntry = habit.recent7Days[habit.recent7Days.length - 1];
-            const todayKey = todayEntry?.date ?? "";
-            const weeklyPct = Math.round((habit.weeklyCompletedCount / 7) * 100);
+        <ScrollReveal immediate delay={0.04}>
+          <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+            <AnimatePresence initial={false}>
+              {habits.map((habit, idx) => {
+                const todayEntry = habit.recent7Days[habit.recent7Days.length - 1];
+                const todayKey = todayEntry?.date ?? "";
+                const weeklyPct = Math.round((habit.weeklyCompletedCount / 7) * 100);
 
-            return (
-              <div
-                key={habit.id}
-                className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
-              >
-                {/* Left: Check-in CTA + Name + Meta */}
-                <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                  <button
-                    type="button"
-                    disabled={busyKey === `${habit.id}:${todayKey}`}
-                    onClick={() =>
-                      todayKey &&
-                      handleToggleDate(habit, todayKey, habit.completedToday)
-                    }
-                    aria-label={
-                      habit.completedToday
-                        ? `Uncheck "${habit.name}" for today`
-                        : `Check in "${habit.name}" for today`
-                    }
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                      habit.completedToday
-                        ? "border-emerald-600 bg-emerald-600 text-white"
-                        : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
-                    }`}
+                return (
+                  <ListRowMotion
+                    key={habit.id}
+                    delay={Math.min(idx * 0.045, 0.25)}
+                    className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                   >
-                    {habit.completedToday && (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
+                    {/* Left: Check-in CTA + Name + Meta */}
+                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.92 }}
+                        disabled={busyKey === `${habit.id}:${todayKey}`}
+                        onClick={() =>
+                          todayKey &&
+                          handleToggleDate(habit, todayKey, habit.completedToday)
+                        }
+                        aria-label={
+                          habit.completedToday
+                            ? `Uncheck "${habit.name}" for today`
+                            : `Check in "${habit.name}" for today`
+                        }
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                          habit.completedToday
+                            ? "border-emerald-600 bg-emerald-600 text-white"
+                            : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
+                        }`}
+                      >
+                        {habit.completedToday && (
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </motion.button>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -315,9 +330,10 @@ export function HabitsPage() {
                       const cellBusy = busyKey === `${habit.id}:${day.date}`;
 
                       return (
-                        <button
+                        <motion.button
                           key={day.date}
                           type="button"
+                          whileTap={TACTILE_TAP}
                           disabled={cellBusy}
                           onClick={() =>
                             handleToggleDate(habit, day.date, day.completed)
@@ -325,14 +341,14 @@ export function HabitsPage() {
                           title={`${day.date}: ${day.completed ? "Completed" : "Missed"}`}
                           aria-label={`${habit.name} on ${day.date}: ${day.completed ? "completed" : "not completed"}`}
                           aria-pressed={day.completed}
-                          className={`flex h-9 w-8 flex-col items-center justify-center rounded-md border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                          className={`flex h-9 w-8 cursor-pointer flex-col items-center justify-center rounded-md border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                             day.completed
                               ? "border-emerald-600 bg-emerald-600 text-white"
                               : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
                           }`}
                         >
                           <span>{label}</span>
-                        </button>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -342,7 +358,7 @@ export function HabitsPage() {
                       type="button"
                       onClick={() => openEditModal(habit)}
                       aria-label={`Edit habit "${habit.name}"`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -351,16 +367,18 @@ export function HabitsPage() {
                       disabled={busyKey === habit.id}
                       onClick={() => handleDelete(habit)}
                       aria-label={`Delete habit "${habit.name}"`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+                  </ListRowMotion>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        </ScrollReveal>
       )}
 
       {/* Create / Edit Habit Modal */}
