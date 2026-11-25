@@ -5,11 +5,16 @@ import {
   findFocusSessionByIdAndUser,
   listCompletedFocusSessionsSince,
   listFocusSessionsByUser,
+  pauseFocusSessionByIdAndUser,
+  resumeFocusSessionByIdAndUser,
 } from "../repositories/focus.repository.js";
 import { findTaskByIdAndUser } from "../repositories/task.repository.js";
 import { addDaysToDateKey, formatLocalDate } from "../utils/streak.js";
+import { timerStreamService } from "./timerStreamService.js";
 import type {
   CompleteFocusSessionInput,
+  PauseFocusSessionInput,
+  ResumeFocusSessionInput,
   StartFocusSessionInput,
 } from "../validators/focus.validator.js";
 
@@ -17,20 +22,120 @@ export const startFocusSessionService = async (
   userId: string,
   input: StartFocusSessionInput,
 ) => {
+  let taskTitle: string | null = null;
   if (input.taskId) {
     const task = await findTaskByIdAndUser(input.taskId, userId);
     if (!task) {
       throw Errors.badRequest("Selected task was not found");
     }
+    taskTitle = task.title;
   }
 
-  return createFocusSession({
+  const plannedMinutes = input.plannedMinutes ?? 25;
+  const session = await createFocusSession({
     userId,
     taskId: input.taskId ?? null,
     sessionType: input.sessionType ?? "FOCUS",
-    plannedMinutes: input.plannedMinutes ?? 25,
+    plannedMinutes,
     notes: input.notes ?? null,
   });
+
+  const now = new Date();
+  const remainingSeconds = plannedMinutes * 60;
+  timerStreamService.broadcastTimerSnapshot(userId, {
+    sessionId: session.id,
+    taskId: session.taskId,
+    taskTitle,
+    sessionType: session.sessionType,
+    status: "RUNNING",
+    endTime: new Date(now.getTime() + remainingSeconds * 1000).toISOString(),
+    remainingSeconds,
+    plannedSeconds: remainingSeconds,
+    updatedAt: now.toISOString(),
+    clientId: input.clientId ?? null,
+  });
+
+  return session;
+};
+
+export const pauseFocusSessionService = async (
+  sessionId: string,
+  userId: string,
+  input: PauseFocusSessionInput,
+) => {
+  const existing = await findFocusSessionByIdAndUser(sessionId, userId);
+  if (!existing) {
+    throw Errors.notFound("Focus session not found");
+  }
+
+  const updated = await pauseFocusSessionByIdAndUser(sessionId, userId, {
+    remainingSeconds: input.remainingSeconds,
+    actualSeconds: input.actualSeconds,
+  });
+
+  if (!updated) {
+    throw Errors.notFound("Focus session not found");
+  }
+
+  const task = updated.taskId
+    ? await findTaskByIdAndUser(updated.taskId, userId)
+    : null;
+
+  timerStreamService.broadcastTimerSnapshot(userId, {
+    sessionId: updated.id,
+    taskId: updated.taskId,
+    taskTitle: task?.title ?? null,
+    sessionType: updated.sessionType,
+    status: "PAUSED",
+    endTime: null,
+    remainingSeconds: input.remainingSeconds,
+    plannedSeconds: updated.plannedMinutes * 60,
+    updatedAt: new Date().toISOString(),
+    clientId: input.clientId ?? null,
+  });
+
+  return updated;
+};
+
+export const resumeFocusSessionService = async (
+  sessionId: string,
+  userId: string,
+  input: ResumeFocusSessionInput,
+) => {
+  const existing = await findFocusSessionByIdAndUser(sessionId, userId);
+  if (!existing) {
+    throw Errors.notFound("Focus session not found");
+  }
+
+  const updated = await resumeFocusSessionByIdAndUser(sessionId, userId, {
+    remainingSeconds: input.remainingSeconds,
+  });
+
+  if (!updated) {
+    throw Errors.notFound("Focus session not found");
+  }
+
+  const task = updated.taskId
+    ? await findTaskByIdAndUser(updated.taskId, userId)
+    : null;
+  const now = new Date();
+
+  timerStreamService.broadcastTimerSnapshot(userId, {
+    sessionId: updated.id,
+    taskId: updated.taskId,
+    taskTitle: task?.title ?? null,
+    sessionType: updated.sessionType,
+    status: "RUNNING",
+    endTime: new Date(
+      now.getTime() + input.remainingSeconds * 1000,
+    ).toISOString(),
+    remainingSeconds: input.remainingSeconds,
+    plannedSeconds: updated.plannedMinutes * 60,
+    updatedAt: now.toISOString(),
+    clientId: input.clientId ?? null,
+  });
+
+  return updated;
 };
 
 export const completeFocusSessionService = async (
@@ -43,15 +148,34 @@ export const completeFocusSessionService = async (
     throw Errors.notFound("Focus session not found");
   }
 
+  const finalStatus = input.status ?? "COMPLETED";
   const updated = await completeFocusSessionByIdAndUser(sessionId, userId, {
     actualSeconds: input.actualSeconds,
-    status: input.status ?? "COMPLETED",
+    status: finalStatus,
     notes: input.notes,
   });
 
   if (!updated) {
     throw Errors.notFound("Focus session not found");
   }
+
+  const task = updated.taskId
+    ? await findTaskByIdAndUser(updated.taskId, userId)
+    : null;
+
+  timerStreamService.broadcastTimerSnapshot(userId, {
+    sessionId: updated.id,
+    taskId: updated.taskId,
+    taskTitle: task?.title ?? null,
+    sessionType: updated.sessionType,
+    status: finalStatus === "COMPLETED" ? "COMPLETED" : "CANCELLED",
+    endTime: null,
+    remainingSeconds: 0,
+    plannedSeconds: updated.plannedMinutes * 60,
+    updatedAt: new Date().toISOString(),
+    clientId: input.clientId ?? null,
+  });
+
   return updated;
 };
 

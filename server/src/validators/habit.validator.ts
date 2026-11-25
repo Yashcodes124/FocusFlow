@@ -4,6 +4,16 @@ const dateKeySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format");
 
+const habitPitfallsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "Mistake note cannot be empty")
+      .max(160, "Each mistake note must be 160 characters or fewer"),
+  )
+  .max(10, "You can list up to 10 mistakes to avoid");
+
 export const createHabitSchema = z.object({
   name: z
     .string({ error: "Habit name is required" })
@@ -18,6 +28,7 @@ export const createHabitSchema = z.object({
     .regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color hex")
     .optional()
     .default("#2563EB"),
+  pitfallsToAvoid: habitPitfallsSchema.optional().default([]),
 });
 
 export const updateHabitSchema = z.object({
@@ -29,6 +40,7 @@ export const updateHabitSchema = z.object({
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color hex")
     .optional(),
+  pitfallsToAvoid: habitPitfallsSchema.optional(),
 });
 
 export const checkInHabitSchema = z.object({

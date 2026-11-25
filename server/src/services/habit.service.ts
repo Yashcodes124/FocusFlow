@@ -85,6 +85,7 @@ export const createHabitService = async (
     frequency: data.frequency ?? "DAILY",
     target: data.target ?? 1,
     color: data.color ?? "#2563EB",
+    pitfallsToAvoid: data.pitfallsToAvoid ?? [],
   });
   const todayKey = formatLocalDate(new Date(), timeZone);
   return hydrateHabitWithCompletions(created, [], todayKey);
@@ -104,6 +105,9 @@ export const updateHabitService = async (
     ...(data.frequency !== undefined ? { frequency: data.frequency } : {}),
     ...(data.target !== undefined ? { target: data.target } : {}),
     ...(data.color !== undefined ? { color: data.color } : {}),
+    ...(data.pitfallsToAvoid !== undefined
+      ? { pitfallsToAvoid: data.pitfallsToAvoid }
+      : {}),
   });
 
   if (!updated) {

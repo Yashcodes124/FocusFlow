@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { isCancel } from "axios";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  AlertTriangle,
+  Bell,
+  CalendarPlus,
   Check,
   Download,
   Loader2,
@@ -443,6 +446,26 @@ export function TasksPage() {
     }
   };
 
+  const handleDownloadCalendarInvite = async (task: Task) => {
+    try {
+      const blob = await taskService.downloadInviteIcs(task.id);
+      const slug =
+        task.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 40) || "focusflow-task";
+      triggerBlobDownload(blob, `${slug}.ics`);
+      toast.success("Calendar invite downloaded", {
+        description: `${task.title} (.ics)`,
+      });
+    } catch (err) {
+      toast.error("Could not generate calendar invite", {
+        description: extractApiErrorMessage(err),
+      });
+    }
+  };
+
   const hasActiveFilters = Boolean(
     statusFilter ||
       priorityFilter ||
@@ -847,6 +870,11 @@ export function TasksPage() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: task.color || "#2563EB" }}
+                        aria-hidden="true"
+                      />
                       <button
                         type="button"
                         onClick={() => setDetailTask(task)}
@@ -907,11 +935,42 @@ export function TasksPage() {
                           </span>
                         </>
                       )}
+                      {(task.reminderAt || task.reminderTime) && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                            <Bell className="h-3 w-3" aria-hidden="true" />
+                            {new Date(
+                              task.reminderAt ?? task.reminderTime!,
+                            ).toLocaleString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </>
+                      )}
                       {task.estimatedMinutes && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
                             {task.estimatedMinutes}m
+                          </span>
+                        </>
+                      )}
+                      {(task.pitfallsToAvoid?.length ?? 0) > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                            <AlertTriangle
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            {task.pitfallsToAvoid.length}{" "}
+                            {task.pitfallsToAvoid.length === 1
+                              ? "guardrail"
+                              : "guardrails"}
                           </span>
                         </>
                       )}
@@ -944,15 +1003,27 @@ export function TasksPage() {
 
                 <div className="flex shrink-0 items-center gap-1 pl-8 sm:pl-0">
                   {!completed && (
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={TACTILE_TAP}
                       onClick={() => navigate(`/focus?taskId=${task.id}`)}
+                      title="Enter Focus Mode"
                       aria-label={`Focus on "${task.title}"`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
                     >
                       <Timer className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                    </motion.button>
                   )}
+                  <motion.button
+                    type="button"
+                    whileTap={TACTILE_TAP}
+                    onClick={() => handleDownloadCalendarInvite(task)}
+                    title="Add to Calendar (.ics)"
+                    aria-label={`Add "${task.title}" to Calendar (.ics)`}
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  >
+                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                  </motion.button>
                   <button
                     type="button"
                     onClick={() => {
@@ -960,7 +1031,7 @@ export function TasksPage() {
                       setFormOpen(true);
                     }}
                     aria-label={`Edit "${task.title}"`}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                   >
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -969,7 +1040,7 @@ export function TasksPage() {
                     disabled={busyId === task.id}
                     onClick={() => handleDelete(task)}
                     aria-label={`Delete "${task.title}"`}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1019,6 +1090,7 @@ export function TasksPage() {
         categories={categories}
         tags={tags}
         onSave={handleSaveTask}
+        onSaveAndFocus={(savedTask) => navigate(`/focus?taskId=${savedTask.id}`)}
         onAttachmentsChanged={loadTasks}
       />
 
@@ -1076,6 +1148,20 @@ export function TasksPage() {
               <p className="text-sm italic text-slate-400 dark:text-slate-500">
                 No description provided.
               </p>
+            )}
+
+            {(detailTask.pitfallsToAvoid?.length ?? 0) > 0 && (
+              <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  Previous mistakes to avoid
+                </p>
+                <ul className="list-disc space-y-1 pl-4 text-xs text-amber-900/90 dark:text-amber-100/90">
+                  {detailTask.pitfallsToAvoid.map((pitfall, idx) => (
+                    <li key={idx}>{pitfall}</li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             <dl className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 text-xs dark:border-slate-800">
@@ -1200,7 +1286,15 @@ export function TasksPage() {
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Delete
               </Button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleDownloadCalendarInvite(detailTask)}
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add to Calendar (.ics)
+                </Button>
                 {detailTask.status !== "COMPLETED" && (
                   <Button
                     variant="secondary"
@@ -1212,7 +1306,7 @@ export function TasksPage() {
                     }}
                   >
                     <Timer className="h-3.5 w-3.5" aria-hidden="true" />
-                    Focus
+                    Focus Mode
                   </Button>
                 )}
                 <Button

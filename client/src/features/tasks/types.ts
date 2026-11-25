@@ -34,12 +34,18 @@ export interface Task {
   description: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  color: string;
   categoryId: string | null;
   category: { id: string; name: string; color: string } | null;
   tags: Array<{ id: string; name: string; color: string }>;
   attachments?: TaskAttachment[];
   dueDate: string | null;
   reminderTime: string | null;
+  reminderAt: string | null;
+  reminderSentAt: string | null;
+  emailReminderOptIn: boolean;
+  calendarReminderOptIn: boolean;
+  pitfallsToAvoid: string[];
   completedAt: string | null;
   estimatedMinutes: number | null;
   isImportant: boolean;
@@ -65,8 +71,13 @@ export interface CreateTaskPayload {
   description?: string | null;
   priority?: TaskPriority;
   status?: TaskStatus;
+  color?: string;
   categoryId?: string | null;
   dueDate?: string | null;
+  reminderAt?: string | null;
+  emailReminderOptIn?: boolean;
+  calendarReminderOptIn?: boolean;
+  pitfallsToAvoid?: string[];
   estimatedMinutes?: number | null;
   isImportant?: boolean;
   tagIds?: string[];
@@ -100,4 +111,25 @@ export interface AiDecomposeResponse {
     tagsCount: number;
   };
   createdTasks?: Task[];
+}
+
+export type AiBreakdownContextType = "task" | "habit" | "note" | "focus";
+
+export interface AiUniversalBreakdownStep {
+  title: string;
+  description: string;
+  estimatedMinutes: number;
+  priority: AiSubtaskPriority;
+}
+
+export interface AiUniversalBreakdownRequest {
+  contextType: AiBreakdownContextType;
+  prompt: string;
+  targetMinutes?: number;
+}
+
+export interface AiUniversalBreakdownResponse {
+  strategySummary: string;
+  steps: AiUniversalBreakdownStep[];
+  suggestedPitfallsToAvoid: string[];
 }

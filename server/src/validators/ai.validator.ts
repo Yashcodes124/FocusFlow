@@ -210,3 +210,101 @@ export function parseAndNormalizeDecomposeResponse(
     })),
   };
 }
+
+export const aiBreakdownContextTypeSchema = z.enum([
+  "task",
+  "habit",
+  "note",
+  "focus",
+]);
+
+export const aiUniversalBreakdownRequestSchema = z.object({
+  contextType: aiBreakdownContextTypeSchema,
+  prompt: z
+    .string({ error: "Please enter what you want to break down" })
+    .trim()
+    .min(4, "Please provide at least 4 characters")
+    .max(2500, "Input must be 2500 characters or fewer"),
+  targetMinutes: z.coerce.number().int().min(5).max(240).optional(),
+});
+
+export const aiUniversalBreakdownStepSchema = z.object({
+  title: z.string().trim().min(1).max(140),
+  description: z.string().trim().max(500),
+  estimatedMinutes: z.coerce.number().int().min(5).max(120),
+  priority: z.preprocess(
+    (val) => (typeof val === "string" ? val.trim().toLowerCase() : val),
+    aiSubtaskPrioritySchema,
+  ),
+});
+
+export const aiUniversalBreakdownOutputSchema = z.object({
+  strategySummary: z.string().trim().min(1).max(400),
+  steps: z.array(aiUniversalBreakdownStepSchema).min(2).max(6),
+  suggestedPitfallsToAvoid: z
+    .array(z.string().trim().min(1).max(160))
+    .min(1)
+    .max(5),
+});
+
+export type AiBreakdownContextType = z.infer<typeof aiBreakdownContextTypeSchema>;
+export type AiUniversalBreakdownRequest = z.infer<
+  typeof aiUniversalBreakdownRequestSchema
+>;
+export type AiUniversalBreakdownOutput = z.infer<
+  typeof aiUniversalBreakdownOutputSchema
+>;
+
+export function buildUniversalBreakdownSystemInstruction(
+  contextType: AiBreakdownContextType,
+): string {
+  const roleByContext: Record<AiBreakdownContextType, string> = {
+    task: "Break a task into 3-5 concrete execution steps plus common mistakes/distractions to avoid.",
+    habit:
+      "Design a realistic micro-routine (3-5 small cues/steps) to build this habit consistently, plus common slip-ups or mistakes to avoid.",
+    note: "Extract 3-6 clear, actionable tasks from the user's raw note content, plus potential blind spots or mistakes to avoid.",
+    focus:
+      "Split the user's upcoming deep-work session into 2-5 timed mini-sprints that fit inside their focus window, plus specific focus traps/mistakes to avoid.",
+  };
+
+  return [
+    "You are FocusFlow's senior productivity architect.",
+    roleByContext[contextType],
+    "Requirements:",
+    "- strategySummary: one concise, practical sentence.",
+    "- steps: 2 to 6 ordered, actionable items with title (<100 chars), brief description, realistic estimatedMinutes (5-120), and lowercase priority ('low' | 'medium' | 'high').",
+    "- suggestedPitfallsToAvoid: 2 to 4 concrete past mistakes or distractions to watch out for (short imperative reminders, <120 chars each).",
+    "Return valid JSON strictly conforming to the schema.",
+  ].join("\n");
+}
+
+export function parseAndNormalizeUniversalBreakdownResponse(
+  rawText: string | undefined,
+): AiUniversalBreakdownOutput {
+  if (!rawText || rawText.trim().length === 0) {
+    throw Errors.badGateway(
+      "AI service returned an empty response. Please try again.",
+      "AI_INVALID_RESPONSE",
+    );
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(stripMarkdownJsonFence(rawText));
+  } catch {
+    throw Errors.badGateway(
+      "AI service returned malformed JSON. Please try again.",
+      "AI_INVALID_RESPONSE",
+    );
+  }
+
+  const result = aiUniversalBreakdownOutputSchema.safeParse(parsedJson);
+  if (!result.success) {
+    throw Errors.badGateway(
+      "AI service returned a breakdown that did not match the expected structure. Please try again.",
+      "AI_INVALID_RESPONSE",
+    );
+  }
+
+  return result.data;
+}

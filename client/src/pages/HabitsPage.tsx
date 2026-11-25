@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Flame, Pencil, Plus, Trash2, Trophy } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Flame,
+  Pencil,
+  Plus,
+  Sparkles,
+  Timer,
+  Trash2,
+  Trophy,
+} from "lucide-react";
 import { habitService } from "../features/habits/services/habitService";
 import type { Habit } from "../features/habits/types";
 import {
@@ -19,6 +30,8 @@ import {
   TextAreaField,
 } from "../components/ui/FormFields";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
+import { PitfallsEditor } from "../components/PitfallsEditor";
+import { AiUniversalBreakdownModal } from "../components/AiUniversalBreakdownModal";
 import {
   AnimatedNumber,
   ListRowMotion,
@@ -36,12 +49,15 @@ const HABIT_COLORS = [
 ];
 
 export function HabitsPage() {
+  const navigate = useNavigate();
   const toast = useToast();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [aiBreakdownOpen, setAiBreakdownOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const [pitfallsToAvoid, setPitfallsToAvoid] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -99,12 +115,17 @@ export function HabitsPage() {
     };
   }, []);
 
-  const openCreateModal = () => {
+  const openCreateModal = (prefill?: {
+    name?: string;
+    description?: string;
+    pitfallsToAvoid?: string[];
+  }) => {
     setEditingHabit(null);
     setFormError(null);
+    setPitfallsToAvoid(prefill?.pitfallsToAvoid ?? []);
     reset({
-      name: "",
-      description: "",
+      name: prefill?.name ?? "",
+      description: prefill?.description ?? "",
       frequency: "DAILY",
       target: 1,
       color: "#2563EB",
@@ -115,6 +136,7 @@ export function HabitsPage() {
   const openEditModal = (habit: Habit) => {
     setEditingHabit(habit);
     setFormError(null);
+    setPitfallsToAvoid(habit.pitfallsToAvoid ?? []);
     reset({
       name: habit.name,
       description: habit.description ?? "",
@@ -125,7 +147,7 @@ export function HabitsPage() {
     setModalOpen(true);
   };
 
-  const onSubmit = async (values: HabitFormValues) => {
+  const submitHabit = async (values: HabitFormValues, launchFocus: boolean) => {
     setFormError(null);
     try {
       const payload = {
@@ -134,19 +156,24 @@ export function HabitsPage() {
         frequency: values.frequency,
         target: Number(values.target),
         color: values.color,
+        pitfallsToAvoid,
       };
+      let saved: Habit;
       if (editingHabit) {
-        const updated = await habitService.update(editingHabit.id, payload);
+        saved = await habitService.update(editingHabit.id, payload);
         setHabits((prev) =>
-          prev.map((h) => (h.id === editingHabit.id ? updated : h)),
+          prev.map((h) => (h.id === editingHabit.id ? saved : h)),
         );
-        toast.success("Habit updated", { description: updated.name });
+        toast.success("Habit updated", { description: saved.name });
       } else {
-        const created = await habitService.create(payload);
-        setHabits((prev) => [...prev, created]);
-        toast.success("Habit created", { description: created.name });
+        saved = await habitService.create(payload);
+        setHabits((prev) => [...prev, saved]);
+        toast.success("Habit created", { description: saved.name });
       }
       setModalOpen(false);
+      if (launchFocus) {
+        navigate(`/focus?habitId=${saved.id}`);
+      }
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not save habit.");
       setFormError(msg);
@@ -225,10 +252,22 @@ export function HabitsPage() {
             </p>
           </div>
 
-          <Button onClick={openCreateModal}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New habit
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setAiBreakdownOpen(true)}
+            >
+              <Sparkles
+                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                aria-hidden="true"
+              />
+              AI Break Down Habit
+            </Button>
+            <Button onClick={() => openCreateModal()}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New habit
+            </Button>
+          </div>
         </div>
       </ScrollReveal>
 
@@ -241,10 +280,23 @@ export function HabitsPage() {
           title="Build your first daily habit"
           description="Track consistent routines with honest day-by-day check-ins and automatic streak tracking."
           action={
-            <Button size="sm" onClick={openCreateModal}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Create habit
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setAiBreakdownOpen(true)}
+              >
+                <Sparkles
+                  className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                  aria-hidden="true"
+                />
+                AI Break Down Habit
+              </Button>
+              <Button size="sm" onClick={() => openCreateModal()}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Create habit
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -331,6 +383,18 @@ export function HabitsPage() {
                         {habit.weeklyCompletedCount}/7 this week ({weeklyPct}%)
                       </span>
                     </div>
+
+                    {(habit.pitfallsToAvoid?.length ?? 0) > 0 && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                        <AlertTriangle
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          Avoid: {habit.pitfallsToAvoid.join(" · ")}
+                        </span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -373,6 +437,16 @@ export function HabitsPage() {
                   </div>
 
                   <div className="flex items-center gap-1">
+                    <motion.button
+                      type="button"
+                      whileTap={TACTILE_TAP}
+                      onClick={() => navigate(`/focus?habitId=${habit.id}`)}
+                      title="Enter Focus Mode for this habit"
+                      aria-label={`Focus on habit "${habit.name}"`}
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                    >
+                      <Timer className="h-4 w-4" aria-hidden="true" />
+                    </motion.button>
                     <button
                       type="button"
                       onClick={() => openEditModal(habit)}
@@ -407,7 +481,11 @@ export function HabitsPage() {
         title={editingHabit ? "Edit habit" : "Create habit"}
         description="Define a clear, repeatable daily or weekly commitment."
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form
+          onSubmit={handleSubmit((values) => submitHabit(values, false))}
+          className="space-y-4"
+          noValidate
+        >
           {formError && <ErrorBanner message={formError} />}
 
           <InputField
@@ -469,9 +547,24 @@ export function HabitsPage() {
             </div>
           </fieldset>
 
-          <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <PitfallsEditor
+            items={pitfallsToAvoid}
+            onChange={setPitfallsToAvoid}
+            placeholder="e.g. Skipping on travel days or starting too late at night…"
+          />
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={isSubmitting}
+              onClick={handleSubmit((values) => submitHabit(values, true))}
+            >
+              <Timer className="h-4 w-4" aria-hidden="true" />
+              Save &amp; Focus
             </Button>
             <Button type="submit" loading={isSubmitting}>
               {editingHabit ? "Save changes" : "Create habit"}
@@ -479,6 +572,28 @@ export function HabitsPage() {
           </div>
         </form>
       </Modal>
+
+      {/* AI Habit Routine Breakdown Modal */}
+      <AiUniversalBreakdownModal
+        open={aiBreakdownOpen}
+        onClose={() => setAiBreakdownOpen(false)}
+        contextType="habit"
+        onApplyToHabit={(draft) => {
+          openCreateModal(draft);
+          toast.info("AI habit plan pre-filled", {
+            description: "Review your routine and guardrails, then save.",
+          });
+        }}
+        onCreateTasks={(count) => {
+          toast.success("Supporting tasks created", {
+            description: `Added ${count} habit setup ${count === 1 ? "task" : "tasks"} to Tasks.`,
+            action: {
+              label: "Open tasks",
+              onClick: () => navigate("/tasks"),
+            },
+          });
+        }}
+      />
     </div>
   );
 }

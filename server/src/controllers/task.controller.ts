@@ -12,6 +12,7 @@ import {
   toggleTaskCompleteService,
   updateTaskService,
 } from "../services/task.service.js";
+import { getTaskInviteIcsService } from "../services/calendar.service.js";
 import { createAttachmentSchema } from "../validators/attachment.validator.js";
 import {
   bulkCreateTasksSchema,
@@ -238,6 +239,28 @@ export const deleteTaskAttachmentController = async (
       success: true,
       message: "Attachment removed",
     });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const downloadTaskInviteIcsController = async (
+  req: Request<{ id: string }>,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) throw Errors.unauthorized();
+
+    const invite = await getTaskInviteIcsService(req.params.id, userId);
+    res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${invite.fileName}"`,
+    );
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.status(200).send(invite.icsContent);
   } catch (error) {
     return next(error);
   }

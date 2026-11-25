@@ -8,6 +8,7 @@ import {
   Plus,
   Save,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -20,6 +21,7 @@ import { extractApiErrorMessage } from "../lib/api";
 import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner } from "../components/ui/States";
+import { AiUniversalBreakdownModal } from "../components/AiUniversalBreakdownModal";
 import {
   ListRowMotion,
   ScrollReveal,
@@ -52,6 +54,7 @@ export function NotesPage() {
   const [categoryId, setCategoryId] = useState("");
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
+  const [aiBreakdownOpen, setAiBreakdownOpen] = useState(false);
 
   const selectedNote = useMemo(
     () => notes.find((n) => n.id === selectedId) ?? null,
@@ -240,10 +243,22 @@ export function NotesPage() {
             </p>
           </div>
 
-          <Button onClick={handleCreateNote}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New note
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setAiBreakdownOpen(true)}
+            >
+              <Sparkles
+                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                aria-hidden="true"
+              />
+              AI Break Down Note
+            </Button>
+            <Button onClick={handleCreateNote}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New note
+            </Button>
+          </div>
         </div>
       </ScrollReveal>
 
@@ -429,16 +444,29 @@ export function NotesPage() {
               />
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={extracting}
-                  onClick={handleExtractTasks}
-                >
-                  <ListPlus className="h-4 w-4" aria-hidden="true" />
-                  Extract tasks{" "}
-                  {detectedCount > 0 ? `(${detectedCount} detected)` : ""}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={extracting}
+                    onClick={handleExtractTasks}
+                  >
+                    <ListPlus className="h-4 w-4" aria-hidden="true" />
+                    Extract tasks{" "}
+                    {detectedCount > 0 ? `(${detectedCount} detected)` : ""}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setAiBreakdownOpen(true)}
+                  >
+                    <Sparkles
+                      className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
+                    AI Break Down Note
+                  </Button>
+                </div>
 
                 <Button
                   variant="ghost"
@@ -468,6 +496,24 @@ export function NotesPage() {
           </AnimatePresence>
         </ScrollReveal>
       </div>
+
+      <AiUniversalBreakdownModal
+        open={aiBreakdownOpen}
+        onClose={() => setAiBreakdownOpen(false)}
+        contextType="note"
+        initialPrompt={[title.trim(), content.trim()].filter(Boolean).join("\n\n")}
+        onCreateTasks={(count) => {
+          const msg = `Created ${count} ${count === 1 ? "task" : "tasks"} from your AI note breakdown.`;
+          setNotice(msg);
+          toast.success("AI note breakdown added", {
+            description: msg,
+            action: {
+              label: "Open tasks",
+              onClick: () => navigate("/tasks"),
+            },
+          });
+        }}
+      />
     </div>
   );
 }

@@ -2,6 +2,8 @@ import { apiClient } from "../../../lib/api";
 import type {
   AiDecomposeRequest,
   AiDecomposeResponse,
+  AiUniversalBreakdownRequest,
+  AiUniversalBreakdownResponse,
   Category,
   CreateTaskPayload,
   Tag,
@@ -72,6 +74,23 @@ export const taskService = {
       data: AiDecomposeResponse;
     }>("/ai/decompose-task", payload, { timeout: 45000 });
     return res.data.data;
+  },
+
+  async aiBreakdown(
+    payload: AiUniversalBreakdownRequest,
+  ): Promise<AiUniversalBreakdownResponse> {
+    const res = await apiClient.post<{
+      success: true;
+      data: AiUniversalBreakdownResponse;
+    }>("/ai/breakdown", payload, { timeout: 45000 });
+    return res.data.data;
+  },
+
+  async downloadInviteIcs(taskId: string): Promise<Blob> {
+    const res = await apiClient.get<Blob>(`/tasks/${taskId}/invite.ics`, {
+      responseType: "blob",
+    });
+    return res.data;
   },
 
   async update(id: string, payload: UpdateTaskPayload): Promise<Task> {

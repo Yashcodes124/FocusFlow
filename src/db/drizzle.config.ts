@@ -26,6 +26,7 @@ export default defineConfig({
   out: "./drizzle",
   dialect: "postgresql",
   schemaFilter: ["public"],
+  tablesFilter: ["!idempotency_keys"],
   dbCredentials: hasDiscreteCredentials
     ? {
         host: sqlHost!,

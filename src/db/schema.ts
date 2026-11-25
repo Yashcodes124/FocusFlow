@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -10,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 export const priorityEnum = pgEnum("priority", ["LOW", "MEDIUM", "HIGH"]);
@@ -66,6 +68,33 @@ export const users = pgTable(
   (table) => [
     uniqueIndex("users_email_idx").on(table.email),
     uniqueIndex("users_firebase_uid_idx").on(table.firebaseUid),
+  ],
+);
+
+export const userNotificationPreferences = pgTable(
+  "user_notification_preferences",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    calendarFeedToken: text("calendar_feed_token").notNull().unique(),
+    emailRemindersEnabled: boolean("email_reminders_enabled")
+      .notNull()
+      .default(true),
+    dailyDigestHour: integer("daily_digest_hour").notNull().default(8),
+    timezone: varchar("timezone", { length: 64 }).notNull().default("UTC"),
+    lastDigestSentDate: text("last_digest_sent_date"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("user_notification_prefs_feed_token_idx").on(
+      table.calendarFeedToken,
+    ),
   ],
 );
 
@@ -127,8 +156,21 @@ export const tasks = pgTable(
     description: text("description"),
     priority: priorityEnum("priority").notNull().default("MEDIUM"),
     status: taskStatusEnum("status").notNull().default("TODO"),
+    color: text("color").notNull().default("#2563EB"),
     dueDate: timestamp("due_date", { withTimezone: true }),
     reminderTime: timestamp("reminder_time", { withTimezone: true }),
+    reminderAt: timestamp("reminder_at", { withTimezone: true }),
+    reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+    emailReminderOptIn: boolean("email_reminder_opt_in")
+      .notNull()
+      .default(false),
+    calendarReminderOptIn: boolean("calendar_reminder_opt_in")
+      .notNull()
+      .default(false),
+    pitfallsToAvoid: jsonb("pitfalls_to_avoid")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     estimatedMinutes: integer("estimated_minutes"),
     isImportant: boolean("is_important").notNull().default(false),
@@ -144,6 +186,10 @@ export const tasks = pgTable(
     index("tasks_user_due_date_idx").on(table.userId, table.dueDate),
     index("tasks_user_priority_idx").on(table.userId, table.priority),
     index("tasks_user_category_idx").on(table.userId, table.categoryId),
+    index("tasks_reminder_pending_idx").on(
+      table.reminderAt,
+      table.reminderSentAt,
+    ),
   ],
 );
 
@@ -202,6 +248,10 @@ export const habits = pgTable(
     bestStreak: integer("best_streak").notNull().default(0),
     lastCompletedDate: text("last_completed_date"),
     color: text("color").notNull().default("#2563EB"),
+    pitfallsToAvoid: jsonb("pitfalls_to_avoid")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -255,6 +305,8 @@ export const focusSessions = pgTable(
     status: focusSessionStatusEnum("status").notNull().default("IN_PROGRESS"),
     plannedMinutes: integer("planned_minutes").notNull().default(25),
     actualSeconds: integer("actual_seconds").notNull().default(0),
+    remainingSeconds: integer("remaining_seconds"),
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -327,7 +379,11 @@ export const notifications = pgTable(
 );
 
 // Relations
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ one, many }) => ({
+  notificationPreferences: one(userNotificationPreferences, {
+    fields: [users.id],
+    references: [userNotificationPreferences.userId],
+  }),
   categories: many(categories),
   tags: many(tags),
   tasks: many(tasks),
@@ -338,6 +394,16 @@ export const usersRelations = relations(users, ({ many }) => ({
   notes: many(notes),
   notifications: many(notifications),
 }));
+
+export const userNotificationPreferencesRelations = relations(
+  userNotificationPreferences,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [userNotificationPreferences.userId],
+      references: [users.id],
+    }),
+  }),
+);
 
 export const categoriesRelations = relations(categories, ({ one, many }) => ({
   user: one(users, { fields: [categories.userId], references: [users.id] }),

@@ -12,6 +12,12 @@ import {
   registerUserSchema,
   updateProfileSchema,
 } from "../validators/user.validator.js";
+import {
+  getNotificationPreferencesService,
+  rotateCalendarFeedTokenService,
+  updateNotificationPreferencesSchema,
+  updateNotificationPreferencesService,
+} from "../services/notificationPreferences.service.js";
 
 export const createUserController = async (
   req: Request,
@@ -130,6 +136,66 @@ export const getUserByIdController = async (
     return res.status(200).json({
       success: true,
       data: user,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const getNotificationPreferencesController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) throw Errors.unauthorized();
+
+    const prefs = await getNotificationPreferencesService(userId);
+    return res.status(200).json({
+      success: true,
+      data: prefs,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const updateNotificationPreferencesController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) throw Errors.unauthorized();
+
+    const payload = updateNotificationPreferencesSchema.parse(req.body);
+    const prefs = await updateNotificationPreferencesService(userId, payload);
+    return res.status(200).json({
+      success: true,
+      message: "Reminder and calendar preferences saved",
+      data: prefs,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const rotateCalendarFeedTokenController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) throw Errors.unauthorized();
+
+    const prefs = await rotateCalendarFeedTokenService(userId);
+    return res.status(200).json({
+      success: true,
+      message: "Calendar feed link rotated",
+      data: prefs,
     });
   } catch (error) {
     return next(error);

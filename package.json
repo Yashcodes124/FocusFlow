@@ -18,7 +18,10 @@
   "dependencies": {
     "@google/genai": "^3.6.1",
     "@hookform/resolvers": "^7.0.7",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/three": "^0.187.0",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
@@ -26,8 +29,12 @@
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "framer-motion": "^14.14.0",
+    "ical-generator": "^11.1.4",
     "lucide-react": "^1.76.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
+    "three": "^0.187.0",
     "vitest": "^5.1.1"
   }
 }

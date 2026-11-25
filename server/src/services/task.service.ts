@@ -108,6 +108,8 @@ export const createTaskService = async (
 
   const normalizedStatus = STATUS_MAP[data.status ?? "TODO"] ?? "TODO";
   const normalizedPriority = PRIORITY_MAP[data.priority ?? "MEDIUM"] ?? "MEDIUM";
+  const normalizedReminderAt =
+    normalizeDateInput(data.reminderAt ?? data.reminderTime) ?? null;
 
   return createTask({
     userId,
@@ -115,9 +117,15 @@ export const createTaskService = async (
     description: data.description ?? null,
     status: normalizedStatus,
     priority: normalizedPriority,
+    color: data.color ?? "#2563EB",
     categoryId: data.categoryId ?? null,
     dueDate: normalizeDateInput(data.dueDate) ?? null,
-    reminderTime: normalizeDateInput(data.reminderTime) ?? null,
+    reminderTime: normalizedReminderAt,
+    reminderAt: normalizedReminderAt,
+    reminderSentAt: null,
+    emailReminderOptIn: data.emailReminderOptIn ?? false,
+    calendarReminderOptIn: data.calendarReminderOptIn ?? false,
+    pitfallsToAvoid: data.pitfallsToAvoid ?? [],
     completedAt: normalizedStatus === "COMPLETED" ? new Date() : null,
     estimatedMinutes: data.estimatedMinutes ?? null,
     isImportant: data.isImportant ?? false,
@@ -161,6 +169,8 @@ export const createTasksBulkService = async (
     const normalizedStatus = STATUS_MAP[data.status ?? "TODO"] ?? "TODO";
     const normalizedPriority =
       PRIORITY_MAP[data.priority ?? "MEDIUM"] ?? "MEDIUM";
+    const normalizedReminderAt =
+      normalizeDateInput(data.reminderAt ?? data.reminderTime) ?? null;
 
     return {
       userId,
@@ -168,9 +178,15 @@ export const createTasksBulkService = async (
       description: data.description ?? null,
       status: normalizedStatus,
       priority: normalizedPriority,
+      color: data.color ?? "#2563EB",
       categoryId: data.categoryId ?? null,
       dueDate: normalizeDateInput(data.dueDate) ?? null,
-      reminderTime: normalizeDateInput(data.reminderTime) ?? null,
+      reminderTime: normalizedReminderAt,
+      reminderAt: normalizedReminderAt,
+      reminderSentAt: null,
+      emailReminderOptIn: data.emailReminderOptIn ?? false,
+      calendarReminderOptIn: data.calendarReminderOptIn ?? false,
+      pitfallsToAvoid: data.pitfallsToAvoid ?? [],
       completedAt: normalizedStatus === "COMPLETED" ? new Date() : null,
       estimatedMinutes: data.estimatedMinutes ?? null,
       isImportant: data.isImportant ?? false,
@@ -248,6 +264,14 @@ export const updateTaskService = async (
     completedAt = null;
   }
 
+  const hasReminderUpdate =
+    data.reminderAt !== undefined || data.reminderTime !== undefined;
+  const nextReminderAt = hasReminderUpdate
+    ? normalizeDateInput(
+        data.reminderAt !== undefined ? data.reminderAt : data.reminderTime,
+      )
+    : undefined;
+
   const updated = await updateTaskByIdAndUser(taskId, userId, {
     ...(data.title !== undefined ? { title: data.title } : {}),
     ...(data.description !== undefined
@@ -255,12 +279,26 @@ export const updateTaskService = async (
       : {}),
     ...(nextStatus !== undefined ? { status: nextStatus } : {}),
     ...(nextPriority !== undefined ? { priority: nextPriority } : {}),
+    ...(data.color !== undefined ? { color: data.color } : {}),
     ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
     ...(data.dueDate !== undefined
       ? { dueDate: normalizeDateInput(data.dueDate) }
       : {}),
-    ...(data.reminderTime !== undefined
-      ? { reminderTime: normalizeDateInput(data.reminderTime) }
+    ...(hasReminderUpdate
+      ? {
+          reminderTime: nextReminderAt,
+          reminderAt: nextReminderAt,
+          reminderSentAt: null,
+        }
+      : {}),
+    ...(data.emailReminderOptIn !== undefined
+      ? { emailReminderOptIn: data.emailReminderOptIn }
+      : {}),
+    ...(data.calendarReminderOptIn !== undefined
+      ? { calendarReminderOptIn: data.calendarReminderOptIn }
+      : {}),
+    ...(data.pitfallsToAvoid !== undefined
+      ? { pitfallsToAvoid: data.pitfallsToAvoid }
       : {}),
     ...(completedAt !== undefined ? { completedAt } : {}),
     ...(data.estimatedMinutes !== undefined

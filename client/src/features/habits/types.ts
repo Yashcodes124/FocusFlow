@@ -15,6 +15,7 @@ export interface Habit {
   recent7Days: Array<{ date: string; completed: boolean }>;
   completionDates: string[];
   color: string;
+  pitfallsToAvoid: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -25,6 +26,7 @@ export interface CreateHabitPayload {
   frequency: HabitFrequency;
   target: number;
   color: string;
+  pitfallsToAvoid?: string[];
 }
 
 export type UpdateHabitPayload = Partial<CreateHabitPayload>;

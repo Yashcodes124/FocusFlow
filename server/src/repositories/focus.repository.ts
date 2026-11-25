@@ -24,6 +24,8 @@ export const createFocusSession = async (data: {
       status: "IN_PROGRESS",
       plannedMinutes: data.plannedMinutes,
       actualSeconds: 0,
+      remainingSeconds: data.plannedMinutes * 60,
+      pausedAt: null,
       startedAt: new Date(),
       notes: data.notes ?? null,
     })
@@ -43,6 +45,43 @@ export const findFocusSessionByIdAndUser = async (
   return rows[0] ?? null;
 };
 
+export const pauseFocusSessionByIdAndUser = async (
+  id: string,
+  userId: string,
+  data: { remainingSeconds: number; actualSeconds?: number },
+): Promise<FocusSessionRow | null> => {
+  const rows = await db
+    .update(focusSessions)
+    .set({
+      remainingSeconds: data.remainingSeconds,
+      ...(data.actualSeconds !== undefined
+        ? { actualSeconds: data.actualSeconds }
+        : {}),
+      pausedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(focusSessions.id, id), eq(focusSessions.userId, userId)))
+    .returning();
+  return rows[0] ?? null;
+};
+
+export const resumeFocusSessionByIdAndUser = async (
+  id: string,
+  userId: string,
+  data: { remainingSeconds: number },
+): Promise<FocusSessionRow | null> => {
+  const rows = await db
+    .update(focusSessions)
+    .set({
+      remainingSeconds: data.remainingSeconds,
+      pausedAt: null,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(focusSessions.id, id), eq(focusSessions.userId, userId)))
+    .returning();
+  return rows[0] ?? null;
+};
+
 export const completeFocusSessionByIdAndUser = async (
   id: string,
   userId: string,
@@ -56,6 +95,8 @@ export const completeFocusSessionByIdAndUser = async (
     .update(focusSessions)
     .set({
       actualSeconds: data.actualSeconds,
+      remainingSeconds: 0,
+      pausedAt: null,
       status: data.status,
       endedAt: new Date(),
       ...(data.notes !== undefined ? { notes: data.notes } : {}),

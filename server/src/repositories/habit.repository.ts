@@ -12,6 +12,7 @@ export interface CreateHabitRepoData {
   frequency: "DAILY" | "WEEKLY" | "MONTHLY";
   target: number;
   color: string;
+  pitfallsToAvoid: string[];
 }
 
 export interface UpdateHabitRepoData {
@@ -20,6 +21,7 @@ export interface UpdateHabitRepoData {
   frequency?: "DAILY" | "WEEKLY" | "MONTHLY";
   target?: number;
   color?: string;
+  pitfallsToAvoid?: string[];
 }
 
 export const listHabitsByUser = async (userId: string): Promise<HabitRow[]> => {

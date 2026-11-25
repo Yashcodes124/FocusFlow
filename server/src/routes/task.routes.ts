@@ -6,6 +6,7 @@ import {
   deleteTaskAttachmentController,
   deleteTaskController,
   downloadTaskAttachmentController,
+  downloadTaskInviteIcsController,
   getTaskByIdController,
   listTasksController,
   toggleTaskCompleteController,
@@ -20,6 +21,7 @@ router.use(authMiddleware);
 router.get("/", listTasksController);
 router.post("/", createTaskController);
 router.post("/bulk", createTasksBulkController);
+router.get("/:id/invite.ics", downloadTaskInviteIcsController);
 router.get("/:id", getTaskByIdController);
 router.patch("/:id", updateTaskController);
 router.patch("/:id/toggle", toggleTaskCompleteController);

@@ -12,10 +12,14 @@ import { createTasksBulkService } from "./task.service.js";
 import {
   buildDecomposeSystemInstruction,
   buildDecomposeUserPrompt,
+  buildUniversalBreakdownSystemInstruction,
   normalizeIsoDateOnly,
   parseAndNormalizeDecomposeResponse,
+  parseAndNormalizeUniversalBreakdownResponse,
   pomodorosToMinutes,
   type AiDecomposeOutput,
+  type AiUniversalBreakdownOutput,
+  type AiUniversalBreakdownRequest,
   type DecomposeTaskRequest,
   type WorkspaceContextForAi,
 } from "../validators/ai.validator.js";
@@ -185,8 +189,12 @@ export async function decomposeTaskGoalService(
         description: subtask.description,
         priority: subtask.priority,
         status: "TODO" as const,
+        color: "#2563EB",
         categoryId: subtask.suggestedCategoryId,
         dueDate: subtask.suggestedDueDate,
+        emailReminderOptIn: false,
+        calendarReminderOptIn: false,
+        pitfallsToAvoid: [],
         estimatedMinutes: pomodorosToMinutes(subtask.estimatedPomodoros),
         isImportant: subtask.priority === "high",
         tagIds: [],
@@ -205,4 +213,82 @@ export async function decomposeTaskGoalService(
     },
     ...(createdTasks ? { createdTasks } : {}),
   };
+}
+
+const UNIVERSAL_BREAKDOWN_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    strategySummary: {
+      type: Type.STRING,
+      description: "Concise 1-sentence strategy summary.",
+    },
+    steps: {
+      type: Type.ARRAY,
+      minItems: "2",
+      maxItems: "6",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          description: { type: Type.STRING },
+          estimatedMinutes: { type: Type.INTEGER },
+          priority: {
+            type: Type.STRING,
+            enum: ["low", "medium", "high"],
+          },
+        },
+        required: ["title", "description", "estimatedMinutes", "priority"],
+      },
+    },
+    suggestedPitfallsToAvoid: {
+      type: Type.ARRAY,
+      minItems: "1",
+      maxItems: "5",
+      items: { type: Type.STRING },
+    },
+  },
+  required: ["strategySummary", "steps", "suggestedPitfallsToAvoid"],
+};
+
+export async function universalBreakdownService(
+  input: AiUniversalBreakdownRequest,
+): Promise<AiUniversalBreakdownOutput> {
+  const ai = getGeminiClient();
+  const resolvedModel = process.env.GEMINI_MODEL?.trim() || AI_DECOMPOSE_MODEL;
+  const useThinkingLevel =
+    resolvedModel.startsWith("gemini-4-") ||
+    resolvedModel.startsWith("gemini-3");
+
+  const systemInstruction = buildUniversalBreakdownSystemInstruction(
+    input.contextType,
+  );
+  const userPrompt = [
+    `Context type: ${input.contextType}`,
+    ...(input.targetMinutes
+      ? [`Target duration window: ${input.targetMinutes} minutes`]
+      : []),
+    `User input:\n${input.prompt}`,
+    "Generate the structured JSON breakdown now.",
+  ].join("\n\n");
+
+  let rawText: string | undefined;
+  try {
+    const response = await ai.models.generateContent({
+      model: resolvedModel,
+      contents: userPrompt,
+      config: {
+        systemInstruction,
+        responseMimeType: "application/json",
+        responseSchema: UNIVERSAL_BREAKDOWN_RESPONSE_SCHEMA,
+        ...(useThinkingLevel
+          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+          : {}),
+      },
+    });
+    rawText = response.text;
+  } catch (error) {
+    throw classifyGeminiError(error);
+  }
+
+  return parseAndNormalizeUniversalBreakdownResponse(rawText);
 }

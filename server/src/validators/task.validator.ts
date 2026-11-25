@@ -32,6 +32,20 @@ const priorityInputSchema = z.enum([
   "high",
 ]);
 
+const colorHexSchema = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color hex");
+
+const pitfallsListSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "Mistake note cannot be empty")
+      .max(160, "Each mistake note must be 160 characters or fewer"),
+  )
+  .max(10, "You can list up to 10 mistakes to avoid");
+
 export const createTaskSchema = z.object({
   title: z
     .string({ error: "Title is required" })
@@ -46,9 +60,14 @@ export const createTaskSchema = z.object({
     .nullable(),
   status: statusInputSchema.optional().default("TODO"),
   priority: priorityInputSchema.optional().default("MEDIUM"),
+  color: colorHexSchema.optional().default("#2563EB"),
   categoryId: uuidSchema.optional().nullable(),
   dueDate: nullableDateSchema,
   reminderTime: nullableDateSchema,
+  reminderAt: nullableDateSchema,
+  emailReminderOptIn: z.boolean().optional().default(false),
+  calendarReminderOptIn: z.boolean().optional().default(false),
+  pitfallsToAvoid: pitfallsListSchema.optional().default([]),
   estimatedMinutes: z.number().int().min(1).max(1440).optional().nullable(),
   isImportant: z.boolean().optional().default(false),
   tagIds: z.array(uuidSchema).max(20).optional().default([]),
@@ -64,9 +83,14 @@ export const updateTaskSchema = z.object({
   description: z.string().trim().max(2000).optional().nullable(),
   status: statusInputSchema.optional(),
   priority: priorityInputSchema.optional(),
+  color: colorHexSchema.optional(),
   categoryId: uuidSchema.optional().nullable(),
   dueDate: nullableDateSchema,
   reminderTime: nullableDateSchema,
+  reminderAt: nullableDateSchema,
+  emailReminderOptIn: z.boolean().optional(),
+  calendarReminderOptIn: z.boolean().optional(),
+  pitfallsToAvoid: pitfallsListSchema.optional(),
   estimatedMinutes: z.number().int().min(1).max(1440).optional().nullable(),
   isImportant: z.boolean().optional(),
   tagIds: z.array(uuidSchema).max(20).optional(),
