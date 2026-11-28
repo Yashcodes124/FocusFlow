@@ -51,6 +51,7 @@ import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
 import { TaskFormModal } from "../components/TaskFormModal";
 import { AiDecomposeModal } from "../components/AiDecomposeModal";
+import { DailyCapacityBar } from "../features/calibration/components/DailyCapacityBar";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
 import {
   AnimatedNumber,
@@ -153,6 +154,7 @@ export function TasksPage() {
     useState(false);
   const detailFileInputRef = useRef<HTMLInputElement | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [capacityRefreshKey, setCapacityRefreshKey] = useState(0);
 
   const loadTasks = useCallback(
     async (queryOverride?: string) => {
@@ -267,6 +269,7 @@ export function TasksPage() {
   useEffect(() => {
     const onTasksChanged = () => {
       void loadTasks();
+      setCapacityRefreshKey((prev) => prev + 1);
     };
     const onOpenAiDecompose = () => {
       setAiModalOpen(true);
@@ -328,6 +331,7 @@ export function TasksPage() {
       toast.success("Task created", { description: saved.title });
     }
     await loadTasks();
+    setCapacityRefreshKey((prev) => prev + 1);
     return saved;
   };
 
@@ -421,6 +425,7 @@ export function TasksPage() {
       toast.success(wasCompleted ? "Task reopened" : "Task completed", {
         description: task.title,
       });
+      setCapacityRefreshKey((prev) => prev + 1);
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not update task.");
       setError(msg);
@@ -437,6 +442,7 @@ export function TasksPage() {
       if (detailTask?.id === task.id) setDetailTask(null);
       toast.info("Task deleted", { description: task.title });
       await loadTasks();
+      setCapacityRefreshKey((prev) => prev + 1);
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not delete task.");
       setError(msg);
@@ -534,6 +540,17 @@ export function TasksPage() {
             </Button>
           </div>
         </div>
+      </ScrollReveal>
+
+      {/* Daily Focus Capacity & Overcommit Guard */}
+      <ScrollReveal immediate delay={0.025} yOffset={8}>
+        <DailyCapacityBar
+          refreshKey={capacityRefreshKey}
+          onDeferred={async () => {
+            await loadTasks();
+            setCapacityRefreshKey((prev) => prev + 1);
+          }}
+        />
       </ScrollReveal>
 
       {/* Filter & Search Toolbar */}
@@ -1106,6 +1123,7 @@ export function TasksPage() {
           setBulkNotice(message);
           toast.success("AI breakdown added", { description: message });
           await loadTasks();
+          setCapacityRefreshKey((prev) => prev + 1);
         }}
       />
 

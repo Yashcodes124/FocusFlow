@@ -48,6 +48,7 @@ flowchart LR
 │       ├── components/         # AppLayout shell, ProtectedRoute, TaskFormModal, ShortcutsHelpModal, UI primitives
 │       ├── features/           # Domain types, Zod form schemas, focused UI components, and API service clients
 │       │   ├── auth/
+│       │   ├── calibration/    # calibrationService.ts, DailyCapacityBar (with Auto-Defer modal)
 │       │   ├── dashboard/
 │       │   ├── focus/          # focusService.ts, PauseContextModal, ResumeContextBanner
 │       │   ├── habits/
@@ -64,20 +65,20 @@ flowchart LR
 │       ├── workers/            # Durable PostgreSQL background job queue via pg-boss (queue.ts)
 │       ├── lib/                # Env validation, AppError factories, optional Firebase Admin
 │       ├── middlewares/        # Auth (JWT + optional Firebase), rate limiting, error handling
-│       ├── routes/             # Express routers mounted under /api/* (including /api/events/stream)
+│       ├── routes/             # Express routers mounted under /api/* (including /api/events, /api/calibration, /api/capacity)
 │       ├── controllers/        # HTTP request parsing & JSON response envelopes
 │       ├── validators/         # Zod request body & query schemas
-│       ├── services/           # Business rules, focus state machine, ownership checks, aggregations
+│       ├── services/           # Business rules, focus state machine, calibration/velocityService, capacity/capacityService, AI decomposer
 │       ├── repositories/       # Drizzle ORM PostgreSQL queries
 │       ├── utils/              # JWT signing/verification, streak engine, note task extractor
 │       └── tests/              # Pure logic unit tests & live PostgreSQL integration tests (node:test + Vitest)
 ├── src/
 │   └── db/                     # Shared Drizzle PostgreSQL layer
-│       ├── schema.ts           # 13 PostgreSQL tables, enums, indexes, and Drizzle relations
+│       ├── schema.ts           # 14 PostgreSQL tables, enums, indexes, and Drizzle relations
 │       ├── index.ts            # Lazy global pg.Pool (Cloud SQL discrete vars or DATABASE_URL)
 │       └── drizzle.config.ts   # Drizzle Kit schema push/migration config
 ├── shared/
-│   └── types/                  # Shared API & SSE contract DTOs (focus.ts)
+│   └── types/                  # Shared API & SSE contract DTOs (focus.ts, calibration.ts)
 └── docs/                       # Project documentation and UI screenshots
 ```
 
@@ -130,14 +131,20 @@ sequenceDiagram
 - **Server-authoritative state machine (`server/src/services/focus.service.ts`)**: Active focus sessions are stored in PostgreSQL with `state` (`RUNNING | PAUSED | COMPLETED | ABANDONED`), `elapsed_sec`, `planned_duration_sec`, `started_at`, `paused_at`, and `last_resumed_at`. On load, `FocusPage.tsx` calls `GET /api/focus/active` and reconciles any optimistic `localStorage` cache (`focusflow_active_timer_v1`) to the server's wall-clock timestamps. Single active session per user is enforced via `409 Conflict` returning `{ error, activeSession }`.
 - **Authenticated SSE cross-tab sync (`server/src/events/sseHub.ts`, `client/src/lib/sseClient.ts`)**: `FocusPage.tsx` connects to `GET /api/events/stream` via native `fetch` + `ReadableStream` with `Authorization: Bearer <token>` (never query-string JWTs) and automatic exponential backoff (`1s → 15s`). State transitions broadcast `focus.updated`, `focus.completed`, and `focus.abandoned` to every open tab for that user.
 - **Interruption & context recovery (`PauseContextModal.tsx`, `ResumeContextBanner.tsx`)**: Pausing or abandoning a session optionally persists an interruption (`focus_interruptions`) and a task context breadcrumb (`task_context_snapshots`) surfaced automatically above the timer whenever that task is selected.
-- **Durable background jobs (`server/src/workers/queue.ts`)**: `pg-boss` manages persistent scheduled jobs (such as recurring email reminders) directly in PostgreSQL, started in `server/src/server.ts` and stopped cleanly on `SIGINT`/`SIGTERM`.
+- **Durable background jobs (`server/src/workers/queue.ts`)**: `pg-boss` manages persistent scheduled and asynchronous jobs directly in PostgreSQL (recurring email reminders and `calibration:recompute` velocity profile recomputation), started in `server/src/server.ts` and stopped cleanly on `SIGINT`/`SIGTERM`.
 
 ![Focus Timer Workspace](./images/focus.png)
 
 ### 4. Pure, Unit-Tested Domain Engines
 - **Habit streak calculation** (`server/src/utils/streak.ts`): Computes `currentStreak` and `bestStreak` from deduplicated `YYYY-MM-DD` completion keys in the user's IANA timezone, preserving an active streak through yesterday if today has not yet been checked in.
 - **Deterministic note action extraction** (`server/src/utils/noteExtractor.ts`): Parses unchecked Markdown checkboxes (`- [ ]`), `TODO:` / `ACTION:` prefixes, and bullet action lines into deduplicated task drafts without calling external LLM APIs.
+- **EWMA personal velocity & chronotype engine** (`server/src/services/calibration/velocityService.ts`): Pure, deterministic functions compute exponentially weighted moving average (`alpha = 0.35`, ratio clamped to `[0.5, 3.0]`, cold-start guard for `< 2` samples) global and per-category effort multipliers alongside timezone-bucketed hourly completion rates (`peakHours`).
 
 ### 5. Global Keyboard Shortcuts & Lightweight Task Attachments
 - **Global shortcuts (`client/src/utils/shortcuts.ts`, `client/src/components/layout/AppLayout.tsx`, `client/src/components/ShortcutsHelpModal.tsx`)**: A pure matcher (`matchGlobalShortcut`) evaluates modifier and chord shortcuts across all authenticated pages while automatically ignoring typing inside inputs, textareas, selects, and `contenteditable` fields (except `Ctrl/Cmd+K`, `Ctrl+N`, `Ctrl+Shift+A`, and `Ctrl+Shift+D`). Creating a task from the global shortcut modal dispatches `focusflow:tasks-changed` so `/dashboard` and `/tasks` refresh seamlessly.
 - **Quick PostgreSQL-backed attachments (`src/db/schema.ts`, `server/src/validators/attachment.validator.ts`, `client/src/utils/attachments.ts`)**: Tasks support up to **2 lightweight files** (**max 512 KB** each) stored as base64 in `task_attachments`—requiring no external S3/GCS bucket. Task list endpoints return only metadata (`id`, `fileName`, `mimeType`, `sizeBytes`, `createdAt`) and omit `dataBase64`; binary payloads are served only through the authenticated `GET /api/tasks/:id/attachments/:attachmentId/download` route with `Content-Disposition: attachment` and a strict MIME allowlist.
+
+### 6. Personal Velocity Calibration, Daily Capacity Physics & Reality-Calibrated AI
+- **Velocity profile persistence & async recomputation (`user_velocity_profiles`, `server/src/services/calibration/velocityService.ts`)**: Completing a task via `PATCH /api/tasks/:id` or `PATCH /api/tasks/:id/toggle` enqueues a singleton `calibration:recompute` job in `pg-boss` (with direct recomputation available via `POST /api/calibration/recompute`). Multipliers and top-3 peak focus hours are surfaced in `SettingsPage.tsx`.
+- **Daily Capacity Meter & Auto-Defer Guard (`server/src/services/capacity/capacityService.ts`, `client/src/features/calibration/components/DailyCapacityBar.tsx`)**: Calculates `availableForTasksMinutes = max(0, dailyFocusBudgetMinutes - habitReservedMinutes)` against velocity-calibrated effort of open tasks due today or overdue. Mounted near the top of `DashboardPage.tsx` and `TasksPage.tsx`, it shows color-coded utilization (`< 85%` emerald, `85–100%` amber, `> 100%` rose) and exposes a 1-click **Auto-Defer Excess** confirmation modal (`dryRun: true` preview → selectable checkboxes with live predicted utilization → `dryRun: false` commit moving chosen low-leverage tasks to tomorrow).
+- **Reality-calibrated AI Task Decomposer (`server/src/services/ai.service.ts`, `client/src/components/AiDecomposeModal.tsx`)**: Injects the user's learned multipliers and peak focus hours into the Gemini prompt and deterministically applies category/global calibration to each proposed subtask. The modal displays a calibration context banner (or cold-start note), raw vs. reality-adjusted Pomodoro counts with notes, and persists `estimatedPomodoros` on bulk creation.

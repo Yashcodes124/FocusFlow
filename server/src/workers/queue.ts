@@ -4,10 +4,12 @@ import {
   type Job,
   type SendOptions,
 } from "pg-boss";
+import { recomputeUserVelocityProfile } from "../services/calibration/velocityService.js";
 
 export const QUEUE_NAMES = {
   EMAIL_REMINDER: "reminders.email.send",
   ROLLOVER_AUDIT: "tasks.rollover.audit",
+  CALIBRATION_RECOMPUTE: "calibration.user.recompute",
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -182,3 +184,18 @@ export async function stopQueue(): Promise<void> {
 
   await activeBoss.stop({ graceful: true, timeout: 10_000 });
 }
+
+export interface CalibrationRecomputeJobPayload {
+  userId: string;
+}
+
+registerQueueWorker<CalibrationRecomputeJobPayload>(
+  QUEUE_NAMES.CALIBRATION_RECOMPUTE,
+  async (jobs) => {
+    for (const job of jobs) {
+      const userId = job.data?.userId;
+      if (!userId || typeof userId !== "string") continue;
+      await recomputeUserVelocityProfile(userId);
+    }
+  },
+);

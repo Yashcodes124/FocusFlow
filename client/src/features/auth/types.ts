@@ -8,6 +8,7 @@ export interface UserProfile {
   focusDurationMinutes: number;
   shortBreakMinutes: number;
   longBreakMinutes: number;
+  dailyFocusBudgetMinutes?: number;
   isEmailVerified: boolean;
   hasGoogleLink: boolean;
   createdAt: string;
@@ -41,4 +42,5 @@ export interface UpdateProfilePayload {
   focusDurationMinutes?: number;
   shortBreakMinutes?: number;
   longBreakMinutes?: number;
+  dailyFocusBudgetMinutes?: number;
 }

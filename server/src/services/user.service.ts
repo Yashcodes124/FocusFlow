@@ -25,6 +25,7 @@ export interface PublicUser {
   focusDurationMinutes: number;
   shortBreakMinutes: number;
   longBreakMinutes: number;
+  dailyFocusBudgetMinutes: number;
   isEmailVerified: boolean;
   hasGoogleLink: boolean;
   createdAt: Date;
@@ -47,6 +48,7 @@ export function sanitizeUser(user: UserRow): PublicUser {
     focusDurationMinutes: user.focusDurationMinutes,
     shortBreakMinutes: user.shortBreakMinutes,
     longBreakMinutes: user.longBreakMinutes,
+    dailyFocusBudgetMinutes: user.dailyFocusBudgetMinutes,
     isEmailVerified: user.isEmailVerified,
     hasGoogleLink: Boolean(user.firebaseUid),
     createdAt: user.createdAt,

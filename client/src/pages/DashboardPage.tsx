@@ -33,6 +33,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
 import { TASKS_CHANGED_EVENT } from "../utils/shortcuts";
 import { EnergyProfileCard } from "../components/analytics/EnergyProfileCard";
+import { DailyCapacityBar } from "../features/calibration/components/DailyCapacityBar";
 import {
   AnimatedNumber,
   ListRowMotion,
@@ -71,6 +72,7 @@ export function DashboardPage() {
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [busyHabitId, setBusyHabitId] = useState<string | null>(null);
+  const [capacityRefreshKey, setCapacityRefreshKey] = useState(0);
 
   const loadEnergyProfile = useCallback(async () => {
     setEnergyError(null);
@@ -88,6 +90,7 @@ export function DashboardPage() {
 
   const loadDashboard = useCallback(async () => {
     setError(null);
+    setCapacityRefreshKey((prev) => prev + 1);
     try {
       const data = await dashboardService.getSummary();
       setSummary(data);
@@ -330,6 +333,14 @@ export function DashboardPage() {
       </ScrollReveal>
 
       {error && <ErrorBanner message={error} onRetry={loadDashboard} />}
+
+      {/* Daily Focus Capacity & Overcommit Guard */}
+      <ScrollReveal immediate delay={0.03} yOffset={8}>
+        <DailyCapacityBar
+          refreshKey={capacityRefreshKey}
+          onDeferred={loadDashboard}
+        />
+      </ScrollReveal>
 
       {/* Daily Productivity Summary Strip (real user metrics only) */}
       <section aria-label="Daily overview">

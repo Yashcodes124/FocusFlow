@@ -43,6 +43,7 @@ export const updateProfileSchema = z.object({
   focusDurationMinutes: z.number().int().min(5).max(120).optional(),
   shortBreakMinutes: z.number().int().min(1).max(30).optional(),
   longBreakMinutes: z.number().int().min(5).max(60).optional(),
+  dailyFocusBudgetMinutes: z.number().int().min(30).max(720).optional(),
 });
 
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;

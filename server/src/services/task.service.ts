@@ -1,4 +1,5 @@
 import { Errors } from "../lib/errors.js";
+import { enqueueJob, QUEUE_NAMES } from "../workers/queue.js";
 import {
   countAttachmentsByTask,
   createTask,
@@ -111,7 +112,7 @@ export const createTaskService = async (
   const normalizedReminderAt =
     normalizeDateInput(data.reminderAt ?? data.reminderTime) ?? null;
 
-  return createTask({
+  const created = await createTask({
     userId,
     title: data.title,
     description: data.description ?? null,
@@ -128,10 +129,34 @@ export const createTaskService = async (
     pitfallsToAvoid: data.pitfallsToAvoid ?? [],
     completedAt: normalizedStatus === "COMPLETED" ? new Date() : null,
     estimatedMinutes: data.estimatedMinutes ?? null,
+    estimatedPomodoros: data.estimatedPomodoros ?? null,
     isImportant: data.isImportant ?? false,
     tagIds: data.tagIds ?? [],
   });
+
+  if (
+    created.status === "COMPLETED" &&
+    created.estimatedPomodoros != null &&
+    created.estimatedPomodoros > 0
+  ) {
+    enqueueCalibrationRecompute(userId);
+  }
+
+  return created;
 };
+
+function enqueueCalibrationRecompute(userId: string): void {
+  void enqueueJob(
+    QUEUE_NAMES.CALIBRATION_RECOMPUTE,
+    { userId },
+    { singletonKey: `cal:${userId}` },
+  ).catch((error) => {
+    console.error(
+      "[FocusFlow Queue] Failed to enqueue calibration recompute:",
+      error instanceof Error ? error.message : error,
+    );
+  });
+}
 
 export const createTasksBulkService = async (
   items: CreateTaskInput[],
@@ -189,6 +214,7 @@ export const createTasksBulkService = async (
       pitfallsToAvoid: data.pitfallsToAvoid ?? [],
       completedAt: normalizedStatus === "COMPLETED" ? new Date() : null,
       estimatedMinutes: data.estimatedMinutes ?? null,
+      estimatedPomodoros: data.estimatedPomodoros ?? null,
       isImportant: data.isImportant ?? false,
       tagIds: data.tagIds ?? [],
     };
@@ -304,6 +330,9 @@ export const updateTaskService = async (
     ...(data.estimatedMinutes !== undefined
       ? { estimatedMinutes: data.estimatedMinutes }
       : {}),
+    ...(data.estimatedPomodoros !== undefined
+      ? { estimatedPomodoros: data.estimatedPomodoros }
+      : {}),
     ...(data.isImportant !== undefined
       ? { isImportant: data.isImportant }
       : {}),
@@ -313,6 +342,16 @@ export const updateTaskService = async (
   if (!updated) {
     throw Errors.notFound("Task not found");
   }
+
+  if (
+    existing.status !== "COMPLETED" &&
+    updated.status === "COMPLETED" &&
+    updated.estimatedPomodoros != null &&
+    updated.estimatedPomodoros > 0
+  ) {
+    enqueueCalibrationRecompute(userId);
+  }
+
   return updated;
 };
 
@@ -334,6 +373,15 @@ export const toggleTaskCompleteService = async (
   if (!updated) {
     throw Errors.notFound("Task not found");
   }
+
+  if (
+    !isCurrentlyCompleted &&
+    updated.estimatedPomodoros != null &&
+    updated.estimatedPomodoros > 0
+  ) {
+    enqueueCalibrationRecompute(userId);
+  }
+
   return updated;
 };
 

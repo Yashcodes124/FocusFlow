@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -70,6 +71,9 @@ export const users = pgTable(
     focusDurationMinutes: integer("focus_duration_minutes").notNull().default(25),
     shortBreakMinutes: integer("short_break_minutes").notNull().default(5),
     longBreakMinutes: integer("long_break_minutes").notNull().default(15),
+    dailyFocusBudgetMinutes: integer("daily_focus_budget_minutes")
+      .notNull()
+      .default(240),
     tokenVersion: integer("token_version").notNull().default(0),
     isEmailVerified: boolean("is_email_verified").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -187,6 +191,7 @@ export const tasks = pgTable(
       .default([]),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     estimatedMinutes: integer("estimated_minutes"),
+    estimatedPomodoros: integer("estimated_pomodoros"),
     isImportant: boolean("is_important").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -258,6 +263,7 @@ export const habits = pgTable(
     description: text("description"),
     frequency: habitFrequencyEnum("frequency").notNull().default("DAILY"),
     target: integer("target").notNull().default(1),
+    estimatedMinutes: integer("estimated_minutes").notNull().default(15),
     currentStreak: integer("current_streak").notNull().default(0),
     bestStreak: integer("best_streak").notNull().default(0),
     lastCompletedDate: text("last_completed_date"),
@@ -398,6 +404,36 @@ export const taskContextSnapshots = pgTable(
   ],
 );
 
+export const userVelocityProfiles = pgTable(
+  "user_velocity_profiles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "cascade",
+    }),
+    multiplier: doublePrecision("multiplier").notNull().default(1.0),
+    sampleCount: integer("sample_count").notNull().default(0),
+    avgEstimatedPomodoros: doublePrecision("avg_estimated_pomodoros")
+      .notNull()
+      .default(0),
+    avgActualPomodoros: doublePrecision("avg_actual_pomodoros")
+      .notNull()
+      .default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("user_velocity_profiles_user_category_idx").on(
+      table.userId,
+      table.categoryId,
+    ),
+  ],
+);
+
 export const notes = pgTable(
   "notes",
   {
@@ -466,6 +502,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   focusSessions: many(focusSessions),
   focusInterruptions: many(focusInterruptions),
   taskContextSnapshots: many(taskContextSnapshots),
+  velocityProfiles: many(userVelocityProfiles),
   notes: many(notes),
   notifications: many(notifications),
 }));
@@ -484,7 +521,22 @@ export const categoriesRelations = relations(categories, ({ one, many }) => ({
   user: one(users, { fields: [categories.userId], references: [users.id] }),
   tasks: many(tasks),
   notes: many(notes),
+  velocityProfiles: many(userVelocityProfiles),
 }));
+
+export const userVelocityProfilesRelations = relations(
+  userVelocityProfiles,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [userVelocityProfiles.userId],
+      references: [users.id],
+    }),
+    category: one(categories, {
+      fields: [userVelocityProfiles.categoryId],
+      references: [categories.id],
+    }),
+  }),
+);
 
 export const tagsRelations = relations(tags, ({ one, many }) => ({
   user: one(users, { fields: [tags.userId], references: [users.id] }),

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -7,7 +7,9 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
+  Gauge,
   Plus,
   RefreshCw,
   Trash2,
@@ -22,6 +24,11 @@ import {
   notificationPreferencesService,
   type NotificationPreferences,
 } from "../features/settings/services/notificationPreferencesService";
+import {
+  calibrationService,
+  type CalibrationConfidence,
+  type VelocityProfileDTO,
+} from "../features/calibration/services/calibrationService";
 import type { Category, Tag } from "../features/tasks/types";
 import { extractApiErrorMessage } from "../lib/api";
 import { useToast } from "../context/toastContextValue";
@@ -31,6 +38,36 @@ import { ErrorBanner } from "../components/ui/States";
 import { FOCUS_EASE, TACTILE_TAP } from "../components/motion/motionTokens";
 
 const SWATCHES = ["#2563EB", "#0D9488", "#16A34A", "#D97706", "#DC2626", "#475569"];
+const BUDGET_PRESETS = [120, 180, 240, 300, 360] as const;
+
+const CONFIDENCE_META: Record<
+  CalibrationConfidence,
+  { label: string; className: string }
+> = {
+  COLD_START: {
+    label: "Cold Start",
+    className: "text-slate-500 dark:text-slate-400",
+  },
+  LOW: {
+    label: "Low",
+    className: "text-amber-600 dark:text-amber-400",
+  },
+  MEDIUM: {
+    label: "Medium",
+    className: "text-blue-600 dark:text-blue-400",
+  },
+  HIGH: {
+    label: "High",
+    className: "text-emerald-600 dark:text-emerald-400",
+  },
+};
+
+function formatHour12(hour: number): string {
+  const normalized = ((hour % 24) + 24) % 24;
+  const suffix = normalized >= 12 ? "PM" : "AM";
+  const display = normalized % 12 === 0 ? 12 : normalized % 12;
+  return `${display}:00 ${suffix}`;
+}
 
 export function SettingsPage() {
   const { user, updateProfile } = useAuth();
@@ -61,10 +98,18 @@ export function SettingsPage() {
     null,
   );
 
+  // Personal Velocity & Peak Focus Hours state
+  const [velocityProfile, setVelocityProfile] =
+    useState<VelocityProfileDTO | null>(null);
+  const [velocityLoading, setVelocityLoading] = useState(true);
+  const [recomputingVelocity, setRecomputingVelocity] = useState(false);
+
   const {
     register,
     handleSubmit,
     reset,
+    control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ProfileFormValues>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -76,8 +121,15 @@ export function SettingsPage() {
       focusDurationMinutes: user?.focusDurationMinutes ?? 25,
       shortBreakMinutes: user?.shortBreakMinutes ?? 5,
       longBreakMinutes: user?.longBreakMinutes ?? 15,
+      dailyFocusBudgetMinutes: user?.dailyFocusBudgetMinutes ?? 240,
     },
   });
+
+  const watchedBudgetRaw = useWatch({
+    control,
+    name: "dailyFocusBudgetMinutes",
+  });
+  const watchedBudget = Number(watchedBudgetRaw ?? 240);
 
   useEffect(() => {
     if (!user) return;
@@ -88,6 +140,7 @@ export function SettingsPage() {
       focusDurationMinutes: user.focusDurationMinutes,
       shortBreakMinutes: user.shortBreakMinutes,
       longBreakMinutes: user.longBreakMinutes,
+      dailyFocusBudgetMinutes: user.dailyFocusBudgetMinutes ?? 240,
     });
   }, [user, reset]);
 
@@ -97,8 +150,9 @@ export function SettingsPage() {
       taskService.listCategories(),
       taskService.listTags(),
       notificationPreferencesService.get().catch(() => null),
+      calibrationService.getVelocityProfile().catch(() => null),
     ])
-      .then(([cats, tagList, prefs]) => {
+      .then(([cats, tagList, prefs, velocity]) => {
         if (!active) return;
         setCategories(cats);
         setTags(tagList);
@@ -108,9 +162,14 @@ export function SettingsPage() {
           setDailyDigestHour(prefs.dailyDigestHour);
           setNotifTimezone(prefs.timezone);
         }
+        if (velocity) {
+          setVelocityProfile(velocity);
+        }
+        setVelocityLoading(false);
       })
       .catch((err) => {
         if (!active) return;
+        setVelocityLoading(false);
         setError(
           extractApiErrorMessage(err, "Failed to load settings data."),
         );
@@ -119,6 +178,27 @@ export function SettingsPage() {
       active = false;
     };
   }, []);
+
+  const handleRecomputeVelocity = async () => {
+    setRecomputingVelocity(true);
+    setError(null);
+    try {
+      const updated = await calibrationService.recomputeVelocityProfile();
+      setVelocityProfile(updated);
+      toast.success("Velocity profile recalculated", {
+        description: `Global multiplier: ${updated.global.multiplier.toFixed(2)}x (${updated.global.sampleCount} ${updated.global.sampleCount === 1 ? "task" : "tasks"}).`,
+      });
+    } catch (err) {
+      const msg = extractApiErrorMessage(
+        err,
+        "Could not recalculate velocity profile.",
+      );
+      setError(msg);
+      toast.error("Recalculation failed", { description: msg });
+    } finally {
+      setRecomputingVelocity(false);
+    }
+  };
 
   const onSaveProfile = async (values: ProfileFormValues) => {
     setError(null);
@@ -131,10 +211,11 @@ export function SettingsPage() {
         focusDurationMinutes: Number(values.focusDurationMinutes),
         shortBreakMinutes: Number(values.shortBreakMinutes),
         longBreakMinutes: Number(values.longBreakMinutes),
+        dailyFocusBudgetMinutes: Number(values.dailyFocusBudgetMinutes),
       });
       setProfileSaved(true);
       toast.success("Preferences saved", {
-        description: "Your profile and timer defaults are up to date.",
+        description: "Your profile, timer defaults, and daily focus budget are up to date.",
       });
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not update profile.");
@@ -404,12 +485,249 @@ export function SettingsPage() {
             />
           </div>
 
+          {/* Daily Focus Budget (minutes) */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="w-full sm:max-w-[220px]">
+                <InputField
+                  label="Daily focus budget (min)"
+                  type="number"
+                  min={30}
+                  max={720}
+                  helperText="Used to guard against daily overcommitment (30–720m)."
+                  error={errors.dailyFocusBudgetMinutes?.message}
+                  data-testid="daily-focus-budget-input"
+                  {...register("dailyFocusBudgetMinutes")}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 sm:pb-6">
+                {BUDGET_PRESETS.map((preset) => {
+                  const active = watchedBudget === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        setValue("dailyFocusBudgetMinutes", preset, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      className={`min-h-[34px] cursor-pointer rounded-md border px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
+                        active
+                          ? "border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {preset}m
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           <div className="flex justify-end">
             <Button type="submit" loading={isSubmitting}>
               Save preferences
             </Button>
           </div>
         </form>
+      </section>
+
+      {/* Personal Velocity & Peak Focus Hours Card */}
+      <section
+        aria-labelledby="velocity-profile-heading"
+        data-testid="velocity-profile-card"
+        className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2
+              id="velocity-profile-heading"
+              className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"
+            >
+              <Gauge
+                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                aria-hidden="true"
+              />
+              Personal velocity &amp; peak focus hours
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Learned from completed timed tasks and focus sessions to calibrate
+              estimates and daily capacity.
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={recomputingVelocity}
+            onClick={handleRecomputeVelocity}
+            data-testid="recalculate-velocity-btn"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Recalculate Velocity
+          </Button>
+        </div>
+
+        {velocityLoading && !velocityProfile ? (
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+            <div className="h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+          </div>
+        ) : velocityProfile ? (
+          <div className="mt-5 space-y-5">
+            {/* Global Multiplier & Confidence */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Global velocity multiplier
+                </p>
+                <div className="mt-1.5 flex items-baseline gap-2.5">
+                  <span
+                    data-testid="global-velocity-multiplier"
+                    className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100"
+                  >
+                    {velocityProfile.global.multiplier.toFixed(2)}x
+                  </span>
+                  <span
+                    className={`text-xs font-medium ${CONFIDENCE_META[velocityProfile.global.confidence].className}`}
+                  >
+                    {CONFIDENCE_META[velocityProfile.global.confidence].label} confidence
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  {velocityProfile.global.sampleCount > 0 ? (
+                    <>
+                      Based on{" "}
+                      <span className="font-mono tabular-nums">
+                        {velocityProfile.global.sampleCount}
+                      </span>{" "}
+                      completed timed{" "}
+                      {velocityProfile.global.sampleCount === 1
+                        ? "task"
+                        : "tasks"}{" "}
+                      (avg{" "}
+                      <span className="font-mono tabular-nums">
+                        {velocityProfile.global.avgEstimatedPomodoros.toFixed(1)}
+                      </span>{" "}
+                      est →{" "}
+                      <span className="font-mono tabular-nums">
+                        {velocityProfile.global.avgActualPomodoros.toFixed(1)}
+                      </span>{" "}
+                      actual Pom).
+                    </>
+                  ) : (
+                    "Complete 2+ tasks with timed focus sessions to build your personal multiplier."
+                  )}
+                </p>
+              </div>
+
+              {/* Peak Focus Hours Summary */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Peak focus hours
+                </p>
+                {velocityProfile.peakHours.length > 0 ? (
+                  <div className="mt-2.5 space-y-2">
+                    {velocityProfile.peakHours.map((hour) => {
+                      const bucket = velocityProfile.chronotype.find(
+                        (item) => item.hour === hour,
+                      );
+                      const pct = bucket
+                        ? Math.round(bucket.completionRate * 100)
+                        : 100;
+                      return (
+                        <div key={hour} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-slate-100">
+                              {formatHour12(hour)}
+                            </span>
+                            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              {pct}% completion
+                              {bucket
+                                ? ` · ${bucket.completedCount} ${
+                                    bucket.completedCount === 1
+                                      ? "session"
+                                      : "sessions"
+                                  }`
+                                : ""}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-blue-600 dark:bg-blue-500"
+                              style={{ width: `${Math.min(100, Math.max(8, pct))}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    Not enough session history yet. Finish at least 2 focus
+                    sessions in an hour block to surface your peak focus windows.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Per-category Multiplier Breakdown */}
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Velocity by category
+              </h3>
+              {velocityProfile.byCategory.length > 0 ? (
+                <div className="mt-2.5 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                  {velocityProfile.byCategory.map((cat) => (
+                    <div
+                      key={cat.categoryId ?? cat.categoryName}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                          {cat.categoryName}
+                        </span>
+                        <span
+                          className={`text-xs ${CONFIDENCE_META[cat.confidence].className}`}
+                        >
+                          · {CONFIDENCE_META[cat.confidence].label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {cat.multiplier.toFixed(2)}x
+                        </span>
+                        <span className="text-slate-400" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {cat.sampleCount}{" "}
+                          {cat.sampleCount === 1 ? "task" : "tasks"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  Category-specific multipliers appear automatically once you
+                  complete timed tasks tagged with a category.
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+            Velocity data is temporarily unavailable. Click Recalculate Velocity
+            to refresh.
+          </p>
+        )}
       </section>
 
       {/* Calendar Feed & Email Reminders Card */}

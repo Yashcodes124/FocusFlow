@@ -63,6 +63,7 @@ export interface CreateTaskRepoData {
   pitfallsToAvoid: string[];
   completedAt?: Date | null;
   estimatedMinutes?: number | null;
+  estimatedPomodoros?: number | null;
   isImportant: boolean;
   tagIds: string[];
 }
@@ -83,6 +84,7 @@ export interface UpdateTaskRepoData {
   pitfallsToAvoid?: string[];
   completedAt?: Date | null;
   estimatedMinutes?: number | null;
+  estimatedPomodoros?: number | null;
   isImportant?: boolean;
   tagIds?: string[];
 }

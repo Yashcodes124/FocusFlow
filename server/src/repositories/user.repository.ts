@@ -26,6 +26,7 @@ export interface UpdateUserProfileData {
   focusDurationMinutes?: number;
   shortBreakMinutes?: number;
   longBreakMinutes?: number;
+  dailyFocusBudgetMinutes?: number;
 }
 
 export const findUserById = async (id: string): Promise<UserRow | null> => {

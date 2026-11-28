@@ -17,11 +17,13 @@ erDiagram
   users ||--o{ focus_sessions : records
   users ||--o{ focus_interruptions : logs
   users ||--o{ task_context_snapshots : saves
+  users ||--o{ user_velocity_profiles : calibrates
   users ||--o{ notes : writes
   users ||--o{ notifications : receives
 
   categories ||--o{ tasks : "categorizes (SET NULL)"
   categories ||--o{ notes : "categorizes (SET NULL)"
+  categories ||--o{ user_velocity_profiles : "scopes (CASCADE)"
   tasks ||--o{ task_tags : has
   tasks ||--o{ task_attachments : stores
   tasks ||--o{ task_context_snapshots : "preserves breadcrumbs"
@@ -45,6 +47,7 @@ erDiagram
     int focus_duration_minutes
     int short_break_minutes
     int long_break_minutes
+    int daily_focus_budget_minutes
     int token_version
     boolean is_email_verified
   }
@@ -61,6 +64,7 @@ erDiagram
     timestamptz reminder_time
     timestamptz completed_at
     int estimated_minutes
+    int estimated_pomodoros
     boolean is_important
   }
 
@@ -101,6 +105,7 @@ erDiagram
     text description
     habit_frequency frequency
     int target
+    int estimated_minutes
     int current_streak
     int best_streak
     text last_completed_date
@@ -153,6 +158,17 @@ erDiagram
     timestamptz created_at
   }
 
+  user_velocity_profiles {
+    uuid id PK
+    uuid user_id FK
+    uuid category_id FK
+    real multiplier
+    int sample_count
+    real avg_estimated_pomodoros
+    real avg_actual_pomodoros
+    timestamptz updated_at
+  }
+
   notes {
     uuid id PK
     uuid user_id FK
@@ -189,10 +205,10 @@ erDiagram
 
 ### Constraints & Indexes
 
-- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`). Deleting a `task` cascades to `task_tags`, `task_attachments`, and `task_context_snapshots`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
-- Deleting a `category`, `task`, or `habit` sets optional foreign keys (`category_id`, `task_id`, `habit_id`) to `NULL` on dependent records (`onDelete: "set null"`).
-- Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, and `habit_completions(habit_id, completed_date)`.
-- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, and `task_context_snapshots(task_id, created_at)`.
+- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`), including `user_velocity_profiles`. Deleting a `category` cascades its category-scoped `user_velocity_profiles` row while setting `tasks.category_id` and `notes.category_id` to `NULL`. Deleting a `task` cascades to `task_tags`, `task_attachments`, and `task_context_snapshots`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
+- Deleting a `task` or `habit` sets optional foreign keys (`task_id`, `habit_id`) to `NULL` on dependent records (`onDelete: "set null"`).
+- Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, `habit_completions(habit_id, completed_date)`, `user_velocity_profiles(user_id, category_id)` (where `category_id IS NOT NULL`), and `user_velocity_profiles(user_id)` (partial unique index where `category_id IS NULL` for each user's global baseline).
+- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, `task_context_snapshots(task_id, created_at)`, and `user_velocity_profiles(user_id)`.
 - `task_tags` uses a composite primary key `(task_id, tag_id)`.
 - `task_attachments` enforces application-level caps of **max 2 files per task**, **max 512 KB (`524,288` bytes) per file**, and a strict safe MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`, `text/csv`, `application/json`). Task listing queries hydrate attachment metadata only and omit `data_base64`.
 - Note: The `notifications` table is provisioned in `src/db/schema.ts` for future reminders; no `/api/notifications` route is mounted yet.
@@ -256,8 +272,8 @@ Defined in `server/src/routes/user.routes.ts` and validated by `server/src/valid
 | `POST` | `/api/users/register` | Public (auth rate limit) | `{ name, email, password (min 8), timezone? }` | `201` `{ success, message, data: { user, token }, user, token }` |
 | `POST` | `/api/users/login` | Public (auth rate limit) | `{ email, password }` | `200` `{ success, message, data: { user, token }, user, token }` |
 | `POST` | `/api/users/logout` | Bearer | — | `200` `{ success, message }` (increments `token_version`) |
-| `GET` | `/api/users/me` | Bearer | — | `200` `{ success, data: UserProfile }` |
-| `PATCH` | `/api/users/me` | Bearer | `{ name?, theme? ("light"\|"dark"), language? ("en"\|"es"\|"fr"\|"de"), timezone?, focusDurationMinutes? (5–120), shortBreakMinutes? (1–30), longBreakMinutes? (5–60) }` | `200` `{ success, message, data: UserProfile }` |
+| `GET` | `/api/users/me` | Bearer | — | `200` `{ success, data: UserProfile }` (includes `dailyFocusBudgetMinutes`) |
+| `PATCH` / `PUT` | `/api/users/me` | Bearer | `{ name?, theme? ("light"\|"dark"), language? ("en"\|"es"\|"fr"\|"de"), timezone?, focusDurationMinutes? (5–120), shortBreakMinutes? (1–30), longBreakMinutes? (5–60), dailyFocusBudgetMinutes? (30–720) }` | `200` `{ success, message, data: UserProfile }` |
 | `GET` | `/api/users/:id` | Bearer (own ID only) | — | `200` `{ success, data: UserProfile }` (`403` for other user IDs) |
 
 ### Dashboard (`/api/dashboard`)
@@ -279,11 +295,11 @@ Defined in `server/src/routes/task.routes.ts` and validated by `server/src/valid
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/tasks` | Bearer | Query: `status?` (`TODO`\|`IN_PROGRESS`\|`COMPLETED`), `priority?` (`LOW`\|`MEDIUM`\|`HIGH`), `categoryId?`, `tagId?`, `dueFilter?` (`all`\|`today`\|`overdue`\|`upcoming`\|`no_date`), `search?`, `sortBy?` (`createdAt`\|`dueDate`\|`priority`\|`updatedAt`\|`title`), `sortOrder?` (`asc`\|`desc`), `page?` (default `1`), `limit?` (1–100, default `50`), `timezone?` | `200` `{ success, data: Task[], pagination: { page, limit, total, totalPages } }` |
-| `POST` | `/api/tasks` | Bearer | Body: `{ title, description?, status?, priority?, categoryId?, dueDate?, reminderTime?, estimatedMinutes? (1–1440), isImportant?, tagIds?: uuid[] }` | `201` `{ success, message, data: Task }` |
-| `POST` | `/api/tasks/bulk` | Bearer | Body: `{ tasks: CreateTaskInput[] }` (1–20 tasks inserted atomically in one PostgreSQL transaction) | `201` `{ success, message, data: Task[] }` |
+| `POST` | `/api/tasks` | Bearer | Body: `{ title, description?, status?, priority?, categoryId?, dueDate?, reminderTime?, estimatedMinutes? (1–1440), estimatedPomodoros? (1–20), isImportant?, tagIds?: uuid[] }` | `201` `{ success, message, data: Task }` |
+| `POST` | `/api/tasks/bulk` | Bearer | Body: `{ tasks: CreateTaskInput[] }` (1–20 tasks inserted atomically in one PostgreSQL transaction; supports `estimatedPomodoros`) | `201` `{ success, message, data: Task[] }` |
 | `GET` | `/api/tasks/:id` | Bearer | — | `200` `{ success, data: Task }` |
-| `PATCH` | `/api/tasks/:id` | Bearer | Body: partial fields from `POST /api/tasks` | `200` `{ success, message, data: Task }` |
-| `PATCH` | `/api/tasks/:id/toggle` | Bearer | — | `200` `{ success, message, data: Task }` (toggles `COMPLETED` ↔ `TODO` and updates `completedAt`) |
+| `PATCH` | `/api/tasks/:id` | Bearer | Body: partial fields from `POST /api/tasks` (transitioning to `COMPLETED` enqueues `calibration:recompute`) | `200` `{ success, message, data: Task }` |
+| `PATCH` | `/api/tasks/:id/toggle` | Bearer | — | `200` `{ success, message, data: Task }` (toggles `COMPLETED` ↔ `TODO`, updates `completedAt`, and enqueues `calibration:recompute` on completion) |
 | `DELETE` | `/api/tasks/:id` | Bearer | — | `200` `{ success, message }` |
 | `POST` | `/api/tasks/:id/attachments` | Bearer | Body: `{ fileName (max 140), mimeType, dataBase64 }` (max 2 files/task, max 512 KB decoded, safe MIME allowlist; validated by `server/src/validators/attachment.validator.ts`) | `201` `{ success, message, data: TaskAttachmentMeta }` |
 | `GET` | `/api/tasks/:id/attachments/:attachmentId/download` | Bearer | — | `200` Binary file stream with `Content-Type`, `Content-Disposition: attachment`, and `X-Content-Type-Options: nosniff` |
@@ -298,7 +314,7 @@ Defined in `server/src/routes/habit.routes.ts` and validated by `server/src/vali
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/habits` | Bearer | Query: `timezone?` (default `"UTC"`) | `200` `{ success, data: HabitWithHistory[] }` (includes `completedToday`, `currentStreak`, `bestStreak`, `recentDays`) |
-| `POST` | `/api/habits` | Bearer | Body: `{ name, description?, frequency? ("DAILY"\|"WEEKLY"\|"MONTHLY"), target? (1–31), color? (#RRGGBB) }`; Query: `timezone?` | `201` `{ success, message, data: HabitWithHistory }` |
+| `POST` | `/api/habits` | Bearer | Body: `{ name, description?, frequency? ("DAILY"\|"WEEKLY"\|"MONTHLY"), target? (1–31), estimatedMinutes? (1–240, default 15), color? (#RRGGBB) }`; Query: `timezone?` | `201` `{ success, message, data: HabitWithHistory }` |
 | `PATCH` | `/api/habits/:id` | Bearer | Body: partial fields from `POST /api/habits`; Query: `timezone?` | `200` `{ success, message, data: HabitWithHistory }` |
 | `DELETE` | `/api/habits/:id` | Bearer | — | `200` `{ success, message }` |
 | `POST` | `/api/habits/:id/check-in` | Bearer | Body: `{ date? ("YYYY-MM-DD"), timezone?, completed?: boolean }` | `200` `{ success, message, data: HabitWithHistory }` |
@@ -358,10 +374,21 @@ Defined in `server/src/routes/note.routes.ts` and validated by `server/src/valid
 | `DELETE` | `/api/notes/:id` | Bearer | — | `200` `{ success, message }` |
 | `POST` | `/api/notes/:id/extract-tasks` | Bearer | Body: `{ selectedTitles?: string[], categoryId? }` | `201` `{ success, message, data: { extractedCount, tasks } }` |
 
+### Velocity Calibration & Daily Capacity (`/api/calibration`, `/api/capacity`)
+
+Defined in `server/src/routes/calibration.routes.ts` and backed by `server/src/services/calibration/velocityService.ts` and `server/src/services/capacity/capacityService.ts`. Shared DTOs live in `shared/types/calibration.ts`.
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/calibration/profile` | Bearer | — | `200` `{ success, data: VelocityProfileDTO }` (`global`, `byCategory`, `chronotype`, `peakHours`, `updatedAt`) |
+| `POST` | `/api/calibration/recompute` | Bearer | — | `200` `{ success, message, data: VelocityProfileDTO }` (synchronously recomputes and persists `user_velocity_profiles`) |
+| `GET` | `/api/capacity/today` | Bearer | — | `200` `{ success, data: DailyCapacityDTO }` (`dailyBudgetMinutes`, `habitReservedMinutes`, `plannedTaskMinutes`, `completedTodayMinutes`, `availableForTasksMinutes`, `remainingMinutes`, `utilizationPct`, `isOvercommitted`, `overcommitMinutes`, `calibratedTaskCount`) |
+| `POST` | `/api/capacity/auto-defer` | Bearer | `{ dryRun?: boolean (default false), taskIds?: uuid[] }` | `200` `{ success, message, data: { committed, deferredCount, freedMinutes, targetDate, deferredTasks, newCapacityPreview?, updatedCapacity } }` (`dryRun: true` previews candidates without mutating; `dryRun: false` moves proposed/selected tasks to tomorrow in user's timezone) |
+
 ### AI Task Decomposer (`/api/ai`)
 
 Defined in `server/src/routes/ai.routes.ts`, validated by `server/src/validators/ai.validator.ts`, and backed by `@google/genai` (`server/src/lib/gemini.ts`, `server/src/services/ai.service.ts`).
 
 | Method | Path | Auth | Request Body | Response |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/ai/decompose-task` | Bearer (AI rate limit) | `{ goal (5–300 chars), targetDate? ("YYYY-MM-DD" \| ISO datetime), autoCreate? (boolean, default false) }` | `200` (preview) or `201` (`autoCreate: true`) `{ success, data: { strategySummary, subtasks: [{ title, description, estimatedPomodoros (1–4), priority ("low"\|"medium"\|"high"), suggestedCategoryId (uuid\|null), suggestedDueDate ("YYYY-MM-DD") }], workspaceContext: { pendingTaskCount, categoriesCount, tagsCount }, createdTasks? } }` |
+| `POST` | `/api/ai/decompose-task` | Bearer (AI rate limit) | `{ goal (5–300 chars), targetDate? ("YYYY-MM-DD" \| ISO datetime), autoCreate? (boolean, default false) }` | `200` (preview) or `201` (`autoCreate: true`) `{ success, data: { strategySummary, subtasks: [{ title, description, estimatedPomodoros (1–4), calibratedPomodoros, appliedMultiplier, calibrationNote, priority ("low"\|"medium"\|"high"), suggestedCategoryId (uuid\|null), suggestedDueDate ("YYYY-MM-DD") }], workspaceContext: { pendingTaskCount, categoriesCount, tagsCount }, velocitySummary: { globalMultiplier, globalConfidence, globalSampleCount, peakHours, calibratedSubtaskCount }, createdTasks? } }` |

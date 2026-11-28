@@ -35,6 +35,11 @@ export const profileFormSchema = z.object({
   focusDurationMinutes: z.coerce.number().int().min(5).max(120),
   shortBreakMinutes: z.coerce.number().int().min(1).max(30),
   longBreakMinutes: z.coerce.number().int().min(5).max(60),
+  dailyFocusBudgetMinutes: z.coerce
+    .number()
+    .int()
+    .min(30, "Budget must be at least 30 minutes")
+    .max(720, "Budget cannot exceed 720 minutes"),
 });
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;

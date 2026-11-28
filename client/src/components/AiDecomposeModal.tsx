@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Clock, RotateCcw, Sparkles } from "lucide-react";
+import { Calendar, Clock, Gauge, RotateCcw, Sparkles } from "lucide-react";
 import type {
   AiDecomposeResponse,
   AiSubtaskPriority,
@@ -10,6 +10,7 @@ import type {
   TaskPriority,
 } from "../features/tasks/types";
 import { taskService } from "../features/tasks/services/taskService";
+import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage } from "../lib/api";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
@@ -22,6 +23,10 @@ interface EditableSubtask {
   selected: boolean;
   title: string;
   description: string;
+  rawEstimatedPomodoros: number;
+  calibratedPomodoros: number;
+  appliedMultiplier: number;
+  calibrationNote: string | null;
   estimatedPomodoros: number;
   priority: AiSubtaskPriority;
   suggestedCategoryId: string;
@@ -35,7 +40,7 @@ interface AiDecomposeModalProps {
   onCreated: (createdTasks: Task[]) => Promise<void> | void;
 }
 
-const POMODORO_MINUTES = 25;
+const DEFAULT_POMODORO_MINUTES = 25;
 
 const PRIORITY_TO_API: Record<AiSubtaskPriority, TaskPriority> = {
   low: "LOW",
@@ -99,6 +104,8 @@ export function AiDecomposeModal({
   categories,
   onCreated,
 }: AiDecomposeModalProps) {
+  const { user } = useAuth();
+  const pomodoroMinutes = user?.focusDurationMinutes ?? DEFAULT_POMODORO_MINUTES;
   const [goal, setGoal] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -150,18 +157,29 @@ export function AiDecomposeModal({
       });
       setResult(response);
       setDrafts(
-        response.subtasks.map((sub, idx) => ({
-          key: `${Date.now()}-${idx}`,
-          selected: true,
-          title: sub.title,
-          description: sub.description,
-          estimatedPomodoros: sub.estimatedPomodoros,
-          priority: sub.priority,
-          suggestedCategoryId: sub.suggestedCategoryId ?? "",
-          suggestedDueDate: sub.suggestedDueDate
-            ? sub.suggestedDueDate.slice(0, 10)
-            : "",
-        })),
+        response.subtasks.map((sub, idx) => {
+          const calibrated = sub.calibratedPomodoros ?? sub.estimatedPomodoros;
+          const initialEditable = Math.max(
+            1,
+            Math.min(20, Math.round(calibrated)),
+          );
+          return {
+            key: `${Date.now()}-${idx}`,
+            selected: true,
+            title: sub.title,
+            description: sub.description,
+            rawEstimatedPomodoros: sub.estimatedPomodoros,
+            calibratedPomodoros: calibrated,
+            appliedMultiplier: sub.appliedMultiplier ?? 1,
+            calibrationNote: sub.calibrationNote ?? null,
+            estimatedPomodoros: initialEditable,
+            priority: sub.priority,
+            suggestedCategoryId: sub.suggestedCategoryId ?? "",
+            suggestedDueDate: sub.suggestedDueDate
+              ? sub.suggestedDueDate.slice(0, 10)
+              : "",
+          };
+        }),
       );
     } catch (err) {
       setError(
@@ -206,7 +224,8 @@ export function AiDecomposeModal({
         status: "TODO",
         categoryId: item.suggestedCategoryId || null,
         dueDate: item.suggestedDueDate || null,
-        estimatedMinutes: item.estimatedPomodoros * POMODORO_MINUTES,
+        estimatedPomodoros: item.estimatedPomodoros,
+        estimatedMinutes: item.estimatedPomodoros * pomodoroMinutes,
         isImportant: item.priority === "high",
         tagIds: [],
       }));
@@ -362,6 +381,50 @@ export function AiDecomposeModal({
                 </p>
               </div>
 
+              {/* Personal Velocity Calibration Context */}
+              {result.velocitySummary && (
+                <div
+                  data-testid="ai-calibration-banner"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70"
+                >
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                    <Gauge
+                      className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
+                    {result.velocitySummary.globalSampleCount >= 2 ||
+                    result.velocitySummary.calibratedSubtaskCount > 0 ? (
+                      <span>
+                        Calibrated with your history (
+                        <strong className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                          {result.velocitySummary.globalMultiplier.toFixed(2)}x
+                        </strong>{" "}
+                        personal velocity
+                        {result.velocitySummary.calibratedSubtaskCount > 0
+                          ? ` · ${result.velocitySummary.calibratedSubtaskCount} ${
+                              result.velocitySummary.calibratedSubtaskCount === 1
+                                ? "subtask"
+                                : "subtasks"
+                            } adjusted`
+                          : ""}
+                        )
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Building calibration baseline — complete 2+ timed tasks to
+                        auto-adjust estimates.
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                    {result.velocitySummary.globalSampleCount}{" "}
+                    {result.velocitySummary.globalSampleCount === 1
+                      ? "sample"
+                      : "samples"}
+                  </span>
+                </div>
+              )}
+
               {/* Subtask list header */}
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -427,30 +490,69 @@ export function AiDecomposeModal({
 
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         {/* Pomodoro selector */}
-                        <label className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                          <Clock
-                            className="h-3.5 w-3.5 text-slate-400"
-                            aria-hidden="true"
-                          />
-                          <span className="sr-only">
-                            Estimated Pomodoros for subtask {idx + 1}
-                          </span>
-                          <select
-                            aria-label={`Estimated Pomodoros for subtask ${idx + 1}`}
-                            value={item.estimatedPomodoros}
-                            onChange={(e) =>
-                              updateDraft(item.key, {
-                                estimatedPomodoros: Number(e.target.value),
-                              })
-                            }
-                            className="bg-transparent font-mono text-xs font-medium text-slate-800 focus:outline-none dark:text-slate-200"
-                          >
-                            <option value={1}>1 Pom · 25m</option>
-                            <option value={2}>2 Pom · 50m</option>
-                            <option value={3}>3 Pom · 75m</option>
-                            <option value={4}>4 Pom · 100m</option>
-                          </select>
-                        </label>
+                        {(() => {
+                          const maxOptions = Math.max(6, item.estimatedPomodoros);
+                          const isAdjusted =
+                            Math.round(item.calibratedPomodoros) !==
+                              item.rawEstimatedPomodoros ||
+                            Math.abs(item.appliedMultiplier - 1) >= 0.05;
+                          return (
+                            <>
+                              <label
+                                title={item.calibrationNote ?? undefined}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                              >
+                                <Clock
+                                  className="h-3.5 w-3.5 text-slate-400"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">
+                                  Estimated Pomodoros for subtask {idx + 1}
+                                </span>
+                                {isAdjusted && (
+                                  <span className="font-mono text-[11px] tabular-nums text-slate-400 line-through dark:text-slate-500">
+                                    {item.rawEstimatedPomodoros}
+                                  </span>
+                                )}
+                                {isAdjusted && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-[11px] text-slate-400"
+                                  >
+                                    →
+                                  </span>
+                                )}
+                                <select
+                                  aria-label={`Estimated Pomodoros for subtask ${idx + 1}`}
+                                  value={item.estimatedPomodoros}
+                                  onChange={(e) =>
+                                    updateDraft(item.key, {
+                                      estimatedPomodoros: Number(e.target.value),
+                                    })
+                                  }
+                                  className="bg-transparent font-mono text-xs font-medium text-slate-800 focus:outline-none dark:text-slate-200"
+                                >
+                                  {Array.from(
+                                    { length: maxOptions },
+                                    (_, i) => i + 1,
+                                  ).map((n) => (
+                                    <option key={n} value={n}>
+                                      {n} Pom · {n * pomodoroMinutes}m
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              {isAdjusted && (
+                                <span
+                                  title={item.calibrationNote ?? undefined}
+                                  className="font-mono text-[11px] font-medium tabular-nums text-blue-700 dark:text-blue-400"
+                                >
+                                  Reality-adjusted ({item.appliedMultiplier.toFixed(2)}x)
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
 
                         {/* Priority selector */}
                         <select
@@ -511,6 +613,12 @@ export function AiDecomposeModal({
                           />
                         </label>
                       </div>
+
+                      {item.calibrationNote && (
+                        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                          {item.calibrationNote}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </StaggerItem>
@@ -529,7 +637,7 @@ export function AiDecomposeModal({
                 {selectedDrafts.length} of {drafts.length} selected ·{" "}
                 {totalSelectedPomodoros}{" "}
                 {totalSelectedPomodoros === 1 ? "Pomodoro" : "Pomodoros"} (
-                {formatDurationMinutes(totalSelectedPomodoros * POMODORO_MINUTES)}
+                {formatDurationMinutes(totalSelectedPomodoros * pomodoroMinutes)}
                 )
               </p>
 

@@ -69,6 +69,7 @@ export const createTaskSchema = z.object({
   calendarReminderOptIn: z.boolean().optional().default(false),
   pitfallsToAvoid: pitfallsListSchema.optional().default([]),
   estimatedMinutes: z.number().int().min(1).max(1440).optional().nullable(),
+  estimatedPomodoros: z.number().int().min(1).max(20).optional().nullable(),
   isImportant: z.boolean().optional().default(false),
   tagIds: z.array(uuidSchema).max(20).optional().default([]),
 });
@@ -92,6 +93,7 @@ export const updateTaskSchema = z.object({
   calendarReminderOptIn: z.boolean().optional(),
   pitfallsToAvoid: pitfallsListSchema.optional(),
   estimatedMinutes: z.number().int().min(1).max(1440).optional().nullable(),
+  estimatedPomodoros: z.number().int().min(1).max(20).optional().nullable(),
   isImportant: z.boolean().optional(),
   tagIds: z.array(uuidSchema).max(20).optional(),
 });

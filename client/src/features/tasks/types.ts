@@ -48,6 +48,7 @@ export interface Task {
   pitfallsToAvoid: string[];
   completedAt: string | null;
   estimatedMinutes: number | null;
+  estimatedPomodoros?: number | null;
   isImportant: boolean;
   createdAt: string;
   updatedAt: string;
@@ -79,6 +80,7 @@ export interface CreateTaskPayload {
   calendarReminderOptIn?: boolean;
   pitfallsToAvoid?: string[];
   estimatedMinutes?: number | null;
+  estimatedPomodoros?: number | null;
   isImportant?: boolean;
   tagIds?: string[];
 }
@@ -91,6 +93,9 @@ export interface AiDecomposeSubtask {
   title: string;
   description: string;
   estimatedPomodoros: number;
+  calibratedPomodoros?: number;
+  appliedMultiplier?: number;
+  calibrationNote?: string | null;
   priority: AiSubtaskPriority;
   suggestedCategoryId: string | null;
   suggestedDueDate: string;
@@ -102,6 +107,14 @@ export interface AiDecomposeRequest {
   autoCreate?: boolean;
 }
 
+export interface AiDecomposeVelocitySummary {
+  globalMultiplier: number;
+  globalConfidence: "COLD_START" | "LOW" | "MEDIUM" | "HIGH";
+  globalSampleCount: number;
+  peakHours: number[];
+  calibratedSubtaskCount: number;
+}
+
 export interface AiDecomposeResponse {
   strategySummary: string;
   subtasks: AiDecomposeSubtask[];
@@ -110,6 +123,7 @@ export interface AiDecomposeResponse {
     categoriesCount: number;
     tagsCount: number;
   };
+  velocitySummary?: AiDecomposeVelocitySummary;
   createdTasks?: Task[];
 }
 

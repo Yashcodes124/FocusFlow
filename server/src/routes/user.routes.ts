@@ -20,6 +20,7 @@ router.post("/login", authRateLimiter, loginUserController);
 router.post("/logout", authMiddleware, logoutUserController);
 router.get("/me", authMiddleware, getMeController);
 router.patch("/me", authMiddleware, updateMeController);
+router.put("/me", authMiddleware, updateMeController);
 router.get(
   "/me/notifications",
   authMiddleware,
