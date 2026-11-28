@@ -20,6 +20,7 @@ import dashboardRoutes from "./routes/dashboard.routes.js";
 import aiRoutes from "./routes/ai.routes.js";
 import analyticsRoutes from "./routes/analytics.routes.js";
 import calendarRoutes from "./routes/calendar.routes.js";
+import eventsRoutes from "./routes/events.routes.js";
 
 validateEnvironment();
 
@@ -89,6 +90,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/calendar", calendarRoutes);
+app.use("/api/events", eventsRoutes);
 
 // 404 for unknown API paths
 app.use("/api", notFoundMiddleware);

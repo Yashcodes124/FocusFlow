@@ -1,11 +1,24 @@
-import { Router, type NextFunction, type Request, type Response, type Router as ExpressRouter } from "express";
 import {
+  Router,
+  type NextFunction,
+  type Request,
+  type Response,
+  type Router as ExpressRouter,
+} from "express";
+import {
+  abandonServerFocusSessionController,
   completeFocusSessionController,
+  completeServerFocusSessionController,
+  getActiveFocusSessionController,
   getFocusOverviewController,
+  getLatestTaskContextController,
   issueFocusStreamTicketController,
   pauseFocusSessionController,
+  pauseServerFocusSessionController,
   resumeFocusSessionController,
+  resumeServerFocusSessionController,
   startFocusSessionController,
+  startServerFocusSessionController,
   streamFocusTimerController,
 } from "../controllers/focus.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
@@ -46,6 +59,17 @@ router.use(authMiddleware);
 
 router.post("/stream-ticket", issueFocusStreamTicketController);
 router.get("/overview", getFocusOverviewController);
+
+// Phase 1B server-authoritative focus timer & context-snapshot endpoints
+router.get("/active", getActiveFocusSessionController);
+router.post("/sessions/start", startServerFocusSessionController);
+router.post("/sessions/:id/pause", pauseServerFocusSessionController);
+router.post("/sessions/:id/resume", resumeServerFocusSessionController);
+router.post("/sessions/:id/complete", completeServerFocusSessionController);
+router.post("/sessions/:id/abandon", abandonServerFocusSessionController);
+router.get("/tasks/:taskId/latest-context", getLatestTaskContextController);
+
+// Legacy backward-compatible focus endpoints
 router.post("/sessions", startFocusSessionController);
 router.patch("/sessions/:id/pause", pauseFocusSessionController);
 router.patch("/sessions/:id/resume", resumeFocusSessionController);

@@ -35,6 +35,20 @@ export const focusSessionStatusEnum = pgEnum("focus_session_status", [
   "COMPLETED",
   "CANCELLED",
 ]);
+export const focusSessionStateEnum = pgEnum("focus_session_state", [
+  "RUNNING",
+  "PAUSED",
+  "COMPLETED",
+  "ABANDONED",
+]);
+export const interruptionSourceEnum = pgEnum("interruption_source", [
+  "MEETING",
+  "SLACK_OR_CHAT",
+  "BLOCKER",
+  "CONTEXT_SWITCH",
+  "FATIGUE",
+  "OTHER",
+]);
 export const notificationTypeEnum = pgEnum("notification_type", [
   "TASK",
   "HABIT",
@@ -303,10 +317,14 @@ export const focusSessions = pgTable(
       .notNull()
       .default("FOCUS"),
     status: focusSessionStatusEnum("status").notNull().default("IN_PROGRESS"),
+    state: focusSessionStateEnum("state").notNull().default("COMPLETED"),
     plannedMinutes: integer("planned_minutes").notNull().default(25),
+    plannedDurationSec: integer("planned_duration_sec"),
     actualSeconds: integer("actual_seconds").notNull().default(0),
+    elapsedSec: integer("elapsed_sec").notNull().default(0),
     remainingSeconds: integer("remaining_seconds"),
     pausedAt: timestamp("paused_at", { withTimezone: true }),
+    lastResumedAt: timestamp("last_resumed_at", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -322,6 +340,61 @@ export const focusSessions = pgTable(
   (table) => [
     index("focus_sessions_user_started_idx").on(table.userId, table.startedAt),
     index("focus_sessions_user_status_idx").on(table.userId, table.status),
+    index("focus_sessions_user_state_idx").on(table.userId, table.state),
+  ],
+);
+
+export const focusInterruptions = pgTable(
+  "focus_interruptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => focusSessions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    source: interruptionSourceEnum("source").notNull(),
+    note: text("note"),
+    resumedAt: timestamp("resumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("focus_interruptions_session_id_idx").on(table.sessionId),
+    index("focus_interruptions_user_created_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const taskContextSnapshots = pgTable(
+  "task_context_snapshots",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id").references(() => focusSessions.id, {
+      onDelete: "set null",
+    }),
+    stoppedAt: text("stopped_at").notNull(),
+    nextMicroStep: text("next_micro_step").notNull(),
+    referenceUrl: text("reference_url"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("task_context_snapshots_task_created_idx").on(
+      table.taskId,
+      table.createdAt,
+    ),
   ],
 );
 
@@ -391,6 +464,8 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   habits: many(habits),
   habitCompletions: many(habitCompletions),
   focusSessions: many(focusSessions),
+  focusInterruptions: many(focusInterruptions),
+  taskContextSnapshots: many(taskContextSnapshots),
   notes: many(notes),
   notifications: many(notifications),
 }));
@@ -425,6 +500,7 @@ export const tasksRelations = relations(tasks, ({ one, many }) => ({
   taskTags: many(taskTags),
   attachments: many(taskAttachments),
   focusSessions: many(focusSessions),
+  contextSnapshots: many(taskContextSnapshots),
   notifications: many(notifications),
 }));
 
@@ -467,10 +543,47 @@ export const habitCompletionsRelations = relations(
   }),
 );
 
-export const focusSessionsRelations = relations(focusSessions, ({ one }) => ({
-  user: one(users, { fields: [focusSessions.userId], references: [users.id] }),
-  task: one(tasks, { fields: [focusSessions.taskId], references: [tasks.id] }),
-}));
+export const focusSessionsRelations = relations(
+  focusSessions,
+  ({ one, many }) => ({
+    user: one(users, { fields: [focusSessions.userId], references: [users.id] }),
+    task: one(tasks, { fields: [focusSessions.taskId], references: [tasks.id] }),
+    interruptions: many(focusInterruptions),
+    contextSnapshots: many(taskContextSnapshots),
+  }),
+);
+
+export const focusInterruptionsRelations = relations(
+  focusInterruptions,
+  ({ one }) => ({
+    session: one(focusSessions, {
+      fields: [focusInterruptions.sessionId],
+      references: [focusSessions.id],
+    }),
+    user: one(users, {
+      fields: [focusInterruptions.userId],
+      references: [users.id],
+    }),
+  }),
+);
+
+export const taskContextSnapshotsRelations = relations(
+  taskContextSnapshots,
+  ({ one }) => ({
+    task: one(tasks, {
+      fields: [taskContextSnapshots.taskId],
+      references: [tasks.id],
+    }),
+    user: one(users, {
+      fields: [taskContextSnapshots.userId],
+      references: [users.id],
+    }),
+    session: one(focusSessions, {
+      fields: [taskContextSnapshots.sessionId],
+      references: [focusSessions.id],
+    }),
+  }),
+);
 
 export const notesRelations = relations(notes, ({ one }) => ({
   user: one(users, { fields: [notes.userId], references: [users.id] }),

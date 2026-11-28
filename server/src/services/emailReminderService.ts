@@ -12,6 +12,12 @@ import {
 import { buildTaskInviteIcs } from "./calendar.service.js";
 import { getEnergyProfileService } from "./analytics.service.js";
 import { formatLocalDate } from "../utils/streak.js";
+import {
+  enqueueJob,
+  isQueueReady,
+  QUEUE_NAMES,
+  registerQueueWorker,
+} from "../workers/queue.js";
 
 export interface MailPayload {
   from: string;
@@ -339,6 +345,40 @@ export async function processDailyMorningBriefings(
   return { sentCount };
 }
 
+export type EmailReminderJobPayload =
+  | {
+      kind: "task_reminders_sweep";
+      scheduledAt?: string;
+    }
+  | {
+      kind: "daily_briefings_sweep";
+      scheduledAt?: string;
+    };
+
+export async function handleEmailReminderJob(
+  payload: EmailReminderJobPayload,
+): Promise<void> {
+  if (payload.kind === "task_reminders_sweep") {
+    await processDueTaskReminders();
+    return;
+  }
+
+  if (payload.kind === "daily_briefings_sweep") {
+    await processDailyMorningBriefings();
+  }
+}
+
+export function registerEmailReminderWorker(): void {
+  registerQueueWorker<EmailReminderJobPayload>(
+    QUEUE_NAMES.EMAIL_REMINDER,
+    async (jobs) => {
+      for (const job of jobs) {
+        await handleEmailReminderJob(job.data);
+      }
+    },
+  );
+}
+
 let activeCronTask: ScheduledTask | null = null;
 let isTickRunning = false;
 
@@ -351,8 +391,22 @@ export function startEmailReminderScheduler(): void {
     if (isTickRunning) return;
     isTickRunning = true;
     try {
-      await processDueTaskReminders();
-      await processDailyMorningBriefings();
+      const scheduledAt = new Date().toISOString();
+      if (isQueueReady()) {
+        await enqueueJob<EmailReminderJobPayload>(
+          QUEUE_NAMES.EMAIL_REMINDER,
+          { kind: "task_reminders_sweep", scheduledAt },
+          { singletonKey: "reminders-sweep", singletonSeconds: 50 },
+        );
+        await enqueueJob<EmailReminderJobPayload>(
+          QUEUE_NAMES.EMAIL_REMINDER,
+          { kind: "daily_briefings_sweep", scheduledAt },
+          { singletonKey: "briefings-sweep", singletonSeconds: 50 },
+        );
+      } else {
+        await processDueTaskReminders();
+        await processDailyMorningBriefings();
+      }
     } catch (error) {
       console.error(
         "[FocusFlow Reminder Scheduler] Tick failed:",

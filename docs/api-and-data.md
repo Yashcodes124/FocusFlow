@@ -15,6 +15,8 @@ erDiagram
   users ||--o{ habits : owns
   users ||--o{ habit_completions : logs
   users ||--o{ focus_sessions : records
+  users ||--o{ focus_interruptions : logs
+  users ||--o{ task_context_snapshots : saves
   users ||--o{ notes : writes
   users ||--o{ notifications : receives
 
@@ -22,8 +24,11 @@ erDiagram
   categories ||--o{ notes : "categorizes (SET NULL)"
   tasks ||--o{ task_tags : has
   tasks ||--o{ task_attachments : stores
+  tasks ||--o{ task_context_snapshots : "preserves breadcrumbs"
   tags ||--o{ task_tags : labels
   tasks ||--o{ focus_sessions : "linked to (SET NULL)"
+  focus_sessions ||--o{ focus_interruptions : records
+  focus_sessions ||--o{ task_context_snapshots : "captured during (SET NULL)"
   tasks ||--o{ notifications : "triggers (SET NULL)"
   habits ||--o{ habit_completions : tracks
   habits ||--o{ notifications : "triggers (SET NULL)"
@@ -115,11 +120,37 @@ erDiagram
     uuid task_id FK
     focus_session_type session_type
     focus_session_status status
+    focus_session_state state
     int planned_minutes
+    int planned_duration_sec
     int actual_seconds
+    int elapsed_sec
     timestamptz started_at
+    timestamptz paused_at
+    timestamptz last_resumed_at
     timestamptz ended_at
     text notes
+  }
+
+  focus_interruptions {
+    uuid id PK
+    uuid session_id FK
+    uuid user_id FK
+    interruption_source source
+    text note
+    timestamptz resumed_at
+    timestamptz created_at
+  }
+
+  task_context_snapshots {
+    uuid id PK
+    uuid task_id FK
+    uuid user_id FK
+    uuid session_id FK
+    text stopped_at
+    text next_micro_step
+    text reference_url
+    timestamptz created_at
   }
 
   notes {
@@ -152,13 +183,16 @@ erDiagram
 | `habit_frequency` | `DAILY`, `WEEKLY`, `MONTHLY` |
 | `focus_session_type` | `FOCUS`, `SHORT_BREAK`, `LONG_BREAK` |
 | `focus_session_status` | `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
+| `focus_session_state` | `RUNNING`, `PAUSED`, `COMPLETED`, `ABANDONED` |
+| `interruption_source` | `MEETING`, `SLACK_OR_CHAT`, `BLOCKER`, `CONTEXT_SWITCH`, `FATIGUE`, `OTHER` |
 | `notification_type` | `TASK`, `HABIT`, `REMINDER`, `SYSTEM` |
 
 ### Constraints & Indexes
 
-- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`). Deleting a `task` cascades to `task_tags` and `task_attachments`.
+- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`). Deleting a `task` cascades to `task_tags`, `task_attachments`, and `task_context_snapshots`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
 - Deleting a `category`, `task`, or `habit` sets optional foreign keys (`category_id`, `task_id`, `habit_id`) to `NULL` on dependent records (`onDelete: "set null"`).
 - Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, and `habit_completions(habit_id, completed_date)`.
+- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, and `task_context_snapshots(task_id, created_at)`.
 - `task_tags` uses a composite primary key `(task_id, tag_id)`.
 - `task_attachments` enforces application-level caps of **max 2 files per task**, **max 512 KB (`524,288` bytes) per file**, and a strict safe MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`, `text/csv`, `application/json`). Task listing queries hydrate attachment metadata only and omit `data_base64`.
 - Note: The `notifications` table is provisioned in `src/db/schema.ts` for future reminders; no `/api/notifications` route is mounted yet.
@@ -284,15 +318,30 @@ Defined in `server/src/routes/taxonomy.routes.ts` and validated by `server/src/v
 | `PATCH` | `/api/tags/:id` | Bearer | `{ name?, color? }` | `200` `{ success, message, data: Tag }` |
 | `DELETE` | `/api/tags/:id` | Bearer | — | `200` `{ success, message }` |
 
-### Focus Sessions (`/api/focus`)
+### Focus Sessions & Context Recovery (`/api/focus`)
 
 Defined in `server/src/routes/focus.routes.ts` and validated by `server/src/validators/focus.validator.ts`.
 
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/focus/overview` | Bearer | Query: `timezone?` (default `"UTC"`) | `200` `{ success, data: { todayFocusMinutes, todayFocusSeconds, todayCompletedSessions, weeklyFocusMinutes, dailyHistory, recentSessions } }` |
-| `POST` | `/api/focus/sessions` | Bearer | Body: `{ taskId?, sessionType? ("FOCUS"\|"SHORT_BREAK"\|"LONG_BREAK"), plannedMinutes? (1–180), notes? }` | `201` `{ success, message, data: FocusSession }` |
-| `PATCH` | `/api/focus/sessions/:id/complete` | Bearer | Body: `{ actualSeconds (0–86400), status? ("COMPLETED"\|"CANCELLED"), notes? }` | `200` `{ success, message, data: FocusSession }` |
+| `GET` | `/api/focus/active` | Bearer | — | `200` `{ success, data: { session: ActiveFocusSessionDTO \| null }, session }` (with live server-computed `elapsedSec`, `remainingSec`, and `latestContextSnapshot`) |
+| `POST` | `/api/focus/sessions/start` | Bearer | Body: `{ taskId?, mode ("focus"\|"short_break"\|"long_break"), plannedDurationSec, notes?, clientId? }` | `201` `{ success, data: { session }, session }`; returns `409` `{ error, activeSession }` if another active session exists |
+| `POST` | `/api/focus/sessions/:id/pause` | Bearer | Body (optional): `{ interruption?: { source, note? }, contextSnapshot?: { stoppedAt, nextMicroStep, referenceUrl? }, clientId? }` | `200` `{ success, data: { session, interruption, contextSnapshot } }` (broadcasts `focus.updated`) |
+| `POST` | `/api/focus/sessions/:id/resume` | Bearer | Body (optional): `{ clientId? }` | `200` `{ success, data: { session }, session }` (closes open interruption `resumed_at`, broadcasts `focus.updated`) |
+| `POST` | `/api/focus/sessions/:id/complete` | Bearer | Body (optional): `{ contextSnapshot?, notes?, clientId? }` | `200` `{ success, data: { session, contextSnapshot } }` (broadcasts `focus.completed`) |
+| `POST` | `/api/focus/sessions/:id/abandon` | Bearer | Body (optional): `{ interruption?, contextSnapshot?, notes?, clientId? }` | `200` `{ success, data: { session, interruption, contextSnapshot } }` (broadcasts `focus.abandoned`) |
+| `GET` | `/api/focus/tasks/:taskId/latest-context` | Bearer | — | `200` `{ success, data: { snapshot: TaskContextSnapshotDTO \| null }, snapshot }` |
+| `POST` | `/api/focus/sessions` *(legacy)* | Bearer | Body: `{ taskId?, sessionType? ("FOCUS"\|"SHORT_BREAK"\|"LONG_BREAK"), plannedMinutes? (1–180), notes? }` | `201` `{ success, message, data: FocusSession }` |
+| `PATCH` | `/api/focus/sessions/:id/complete` *(legacy)* | Bearer | Body: `{ actualSeconds (0–86400), status? ("COMPLETED"\|"CANCELLED"), notes? }` | `200` `{ success, message, data: FocusSession }` |
+
+### Real-Time Events Stream (`/api/events`)
+
+Defined in `server/src/routes/events.routes.ts` and backed by `server/src/events/sseHub.ts`.
+
+| Method | Path | Auth | Stream Frames |
+| --- | --- | --- | --- |
+| `GET` | `/api/events/stream` | Bearer header only (rejects `?token=`) | `text/event-stream` emitting `event: connected`, 25s `: ping` keepalives, and per-user `focus.updated`, `focus.completed`, `focus.abandoned` JSON payloads (`FocusSseEvent`) |
 
 ### Notes (`/api/notes`)
 

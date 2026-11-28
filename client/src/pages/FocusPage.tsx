@@ -9,15 +9,19 @@ import {
   CheckCircle2,
   Pause,
   Play,
-  Radio,
   RotateCcw,
   Sparkles,
+  Square,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import {
+  extractActiveSessionConflict,
   focusService,
+  toApiFocusMode,
+  type ActiveFocusSessionDTO,
   type FocusOverview,
-  type TimerSnapshot,
+  type FocusSseEvent,
+  type TaskContextSnapshotDTO,
 } from "../features/focus/services/focusService";
 import {
   analyticsService,
@@ -30,25 +34,32 @@ import type {
   Task,
 } from "../features/tasks/types";
 import type { Habit } from "../features/habits/types";
-import { extractApiErrorMessage } from "../lib/api";
+import { extractApiErrorMessage, getActiveAuthToken } from "../lib/api";
+import {
+  subscribeToSse,
+  type SseConnectionStatus,
+} from "../lib/sseClient";
 import { formatMinutesHuman } from "../utils/dates";
 import {
-  computeElapsedSeconds,
   computeRemainingSeconds,
   createIdleTimerState,
   formatTimerClock,
   loadPersistedTimerState,
   savePersistedTimerState,
-  transitionPause,
-  transitionStartOrResume,
   type FocusMode,
   type PersistedTimerState,
 } from "../utils/focusTimer";
-import { useTimerSync } from "../hooks/useTimerSync";
+import { getLocalTimerClientId } from "../hooks/useTimerSync";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner } from "../components/ui/States";
 import { AiUniversalBreakdownModal } from "../components/AiUniversalBreakdownModal";
 import { FocusSanctuary3D } from "../components/focus/FocusSanctuary3D";
+import {
+  PauseContextModal,
+  type PauseContextIntent,
+  type PauseContextSubmission,
+} from "../features/focus/components/PauseContextModal";
+import { ResumeContextBanner } from "../features/focus/components/ResumeContextBanner";
 import { useToast } from "../context/toastContextValue";
 import {
   AnimatedNumber,
@@ -68,6 +79,59 @@ const MODE_LABELS: Record<FocusMode, string> = {
   LONG_BREAK: "Long break",
 };
 
+function reconcileServerSessionToTimer(
+  session: ActiveFocusSessionDTO,
+  receivedAtMs: number = Date.now(),
+): PersistedTimerState {
+  const mode: FocusMode = session.sessionType;
+  const plannedSeconds = Math.max(1, session.plannedDurationSec);
+  const startedMs = new Date(session.startedAt).getTime();
+  const safeStartedMs = Number.isNaN(startedMs) ? receivedAtMs : startedMs;
+  const taskId = session.taskId ?? null;
+  const taskTitle = session.task?.title ?? null;
+
+  if (session.state === "RUNNING") {
+    const remaining = Math.max(0, session.remainingSec);
+    return {
+      sessionId: session.id,
+      mode,
+      plannedSeconds,
+      remainingSecondsWhenPaused: remaining,
+      running: true,
+      targetEndAt: receivedAtMs + remaining * 1000,
+      sessionStartedAt: safeStartedMs,
+      accumulatedSeconds: Math.max(0, session.elapsedSec),
+      segmentStartedAt: receivedAtMs,
+      taskId,
+      taskTitle,
+    };
+  }
+
+  if (session.state === "PAUSED") {
+    const remaining = Math.max(0, session.remainingSec);
+    return {
+      sessionId: session.id,
+      mode,
+      plannedSeconds,
+      remainingSecondsWhenPaused: remaining,
+      running: false,
+      targetEndAt: null,
+      sessionStartedAt: safeStartedMs,
+      accumulatedSeconds: Math.max(0, session.elapsedSec),
+      segmentStartedAt: null,
+      taskId,
+      taskTitle,
+    };
+  }
+
+  return createIdleTimerState(
+    mode,
+    Math.max(1, Math.round(plannedSeconds / 60)),
+    taskId,
+    taskTitle,
+  );
+}
+
 export function FocusPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -75,6 +139,8 @@ export function FocusPage() {
   const queryTaskId = searchParams.get("taskId");
   const queryHabitId = searchParams.get("habitId");
   const queryPresetParam = searchParams.get("preset");
+
+  const [clientId] = useState<string>(() => getLocalTimerClientId());
 
   const defaultDurations: Record<FocusMode, number> = {
     FOCUS: user?.focusDurationMinutes ?? 25,
@@ -85,6 +151,7 @@ export function FocusPage() {
   const initialPresetMinutes =
     queryPresetParam === "25" ? 25 : queryPresetParam === "50" ? 50 : null;
 
+  // Optimistic initial paint from localStorage cache; reconciled immediately on mount via GET /api/focus/active
   const [timer, setTimer] = useState<PersistedTimerState>(() => {
     const saved = loadPersistedTimerState();
     if (saved && (saved.running || saved.sessionId)) return saved;
@@ -103,7 +170,7 @@ export function FocusPage() {
   });
 
   const [customMinutes, setCustomMinutes] = useState<number>(() =>
-    Math.round(timer.plannedSeconds / 60),
+    Math.max(1, Math.round(timer.plannedSeconds / 60)),
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [openTasks, setOpenTasks] = useState<Task[]>([]);
@@ -113,6 +180,9 @@ export function FocusPage() {
   );
   const [overview, setOverview] = useState<FocusOverview | null>(null);
   const [energyProfile, setEnergyProfile] = useState<EnergyProfile | null>(null);
+  const [latestContextSnapshot, setLatestContextSnapshot] =
+    useState<TaskContextSnapshotDTO | null>(null);
+  const [sseStatus, setSseStatus] = useState<SseConnectionStatus>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(() =>
     initialPresetMinutes
@@ -120,6 +190,11 @@ export function FocusPage() {
       : null,
   );
   const [submitting, setSubmitting] = useState(false);
+
+  // Pause / Abandon interruption & context breadcrumb modal
+  const [pauseModalOpen, setPauseModalOpen] = useState(false);
+  const [pauseModalIntent, setPauseModalIntent] =
+    useState<PauseContextIntent>("pause");
 
   // AI Session Sprint Breakdown & 3D Sanctuary state
   const [aiBreakdownOpen, setAiBreakdownOpen] = useState(false);
@@ -131,15 +206,54 @@ export function FocusPage() {
   );
 
   const completingRef = useRef(false);
+  const lastSseEventKeyRef = useRef<string>("");
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
+
+  const applyServerSession = useCallback(
+    (session: ActiveFocusSessionDTO | null) => {
+      const now = Date.now();
+      setNowMs(now);
+
+      if (!session) {
+        setTimer((prev) => {
+          if (!prev.sessionId && !prev.running) return prev;
+          const idle = createIdleTimerState(
+            prev.mode,
+            Math.max(1, Math.round(prev.plannedSeconds / 60)),
+            prev.taskId,
+            prev.taskTitle,
+          );
+          savePersistedTimerState(idle);
+          return idle;
+        });
+        return;
+      }
+
+      const reconciled = reconcileServerSessionToTimer(session, now);
+      setTimer(reconciled);
+      setCustomMinutes(Math.max(1, Math.round(reconciled.plannedSeconds / 60)));
+      savePersistedTimerState(reconciled);
+
+      if (session.latestContextSnapshot !== undefined) {
+        setLatestContextSnapshot(session.latestContextSnapshot ?? null);
+      }
+    },
+    [],
+  );
 
   const loadData = useCallback(async () => {
     try {
-      const [focusData, tasksResult, habitList, energyData] = await Promise.all([
-        focusService.getOverview(),
-        taskService.list({ limit: 50, sortBy: "dueDate", sortOrder: "asc" }),
-        habitService.list().catch(() => []),
-        analyticsService.getEnergyProfile().catch(() => null),
-      ]);
+      const [focusData, tasksResult, habitList, energyData, activeSession] =
+        await Promise.all([
+          focusService.getOverview(),
+          taskService.list({ limit: 50, sortBy: "dueDate", sortOrder: "asc" }),
+          habitService.list().catch((): Habit[] => []),
+          analyticsService.getEnergyProfile().catch(() => null),
+          focusService.getActiveSession().catch(() => undefined),
+        ]);
       setError(null);
       setOverview(focusData);
       setHabits(habitList);
@@ -147,12 +261,19 @@ export function FocusPage() {
         setEnergyProfile(energyData);
       }
       const activeTasks = tasksResult.data.filter(
-        (t) => t.status !== "COMPLETED",
+        (t: Task) => t.status !== "COMPLETED",
       );
       setOpenTasks(activeTasks);
 
-      if (queryTaskId) {
-        const matched = activeTasks.find((t) => t.id === queryTaskId);
+      // Reconcile optimistic localStorage state against authoritative server session
+      if (activeSession !== undefined) {
+        applyServerSession(activeSession);
+      }
+
+      const hasServerActive = Boolean(activeSession);
+
+      if (!hasServerActive && queryTaskId) {
+        const matched = activeTasks.find((t: Task) => t.id === queryTaskId);
         if (matched) {
           setSelectedHabitId("");
           setTimer((prev) => {
@@ -166,8 +287,8 @@ export function FocusPage() {
             return next;
           });
         }
-      } else if (queryHabitId) {
-        const matchedHabit = habitList.find((h) => h.id === queryHabitId);
+      } else if (!hasServerActive && queryHabitId) {
+        const matchedHabit = habitList.find((h: Habit) => h.id === queryHabitId);
         if (matchedHabit) {
           setSelectedHabitId(matchedHabit.id);
           setTimer((prev) => {
@@ -185,7 +306,7 @@ export function FocusPage() {
     } catch (err) {
       setError(extractApiErrorMessage(err, "Failed to load focus data."));
     }
-  }, [queryTaskId, queryHabitId]);
+  }, [applyServerSession, queryTaskId, queryHabitId]);
 
   useEffect(() => {
     let active = true;
@@ -199,92 +320,120 @@ export function FocusPage() {
     };
   }, [loadData]);
 
-  // Real-time SSE multi-device / cross-tab timer synchronization
-  const handleRemoteSnapshot = useCallback(
-    (snapshot: TimerSnapshot, isFromAnotherTab: boolean) => {
-      if (!isFromAnotherTab && snapshot.status !== "RUNNING" && snapshot.status !== "PAUSED") {
-        return;
-      }
+  // Fetch latest saved context breadcrumb whenever the linked task changes
+  useEffect(() => {
+    const taskId = timer.taskId;
+    if (!taskId) {
+      return;
+    }
 
-      const now = Date.now();
-      setNowMs(now);
-
-      setTimer((prev) => {
-        const mode: FocusMode = snapshot.sessionType ?? prev.mode;
-        const plannedSeconds =
-          snapshot.plannedSeconds && snapshot.plannedSeconds >= 60
-            ? snapshot.plannedSeconds
-            : prev.plannedSeconds;
-
-        if (snapshot.status === "RUNNING") {
-          const targetEndAt = snapshot.endTime
-            ? new Date(snapshot.endTime).getTime()
-            : now + Math.max(1, snapshot.remainingSeconds) * 1000;
-          const remaining = Math.max(
-            0,
-            Math.ceil((targetEndAt - now) / 1000),
-          );
-          const next: PersistedTimerState = {
-            sessionId: snapshot.sessionId,
-            mode,
-            plannedSeconds,
-            remainingSecondsWhenPaused: remaining,
-            running: true,
-            targetEndAt,
-            sessionStartedAt: prev.sessionStartedAt ?? now,
-            accumulatedSeconds: Math.max(0, plannedSeconds - remaining),
-            segmentStartedAt: now,
-            taskId: snapshot.taskId ?? prev.taskId,
-            taskTitle: snapshot.taskTitle ?? prev.taskTitle,
-          };
-          savePersistedTimerState(next);
-          return next;
+    let cancelled = false;
+    focusService
+      .getLatestTaskContext(taskId)
+      .then((snapshot) => {
+        if (!cancelled) {
+          setLatestContextSnapshot(snapshot);
         }
-
-        if (snapshot.status === "PAUSED") {
-          const remaining = Math.max(0, snapshot.remainingSeconds);
-          const next: PersistedTimerState = {
-            sessionId: snapshot.sessionId,
-            mode,
-            plannedSeconds,
-            remainingSecondsWhenPaused: remaining,
-            running: false,
-            targetEndAt: null,
-            sessionStartedAt: prev.sessionStartedAt ?? now,
-            accumulatedSeconds: Math.max(0, plannedSeconds - remaining),
-            segmentStartedAt: null,
-            taskId: snapshot.taskId ?? prev.taskId,
-            taskTitle: snapshot.taskTitle ?? prev.taskTitle,
-          };
-          savePersistedTimerState(next);
-          return next;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLatestContextSnapshot(null);
         }
-
-        if (snapshot.status === "COMPLETED" || snapshot.status === "CANCELLED") {
-          const next = createIdleTimerState(
-            mode,
-            Math.round(plannedSeconds / 60),
-            snapshot.taskId ?? prev.taskId,
-            snapshot.taskTitle ?? prev.taskTitle,
-          );
-          savePersistedTimerState(next);
-          return next;
-        }
-
-        return prev;
       });
 
-      if (snapshot.status === "COMPLETED" || snapshot.status === "CANCELLED") {
-        void loadData();
-      }
-    },
-    [loadData],
-  );
+    return () => {
+      cancelled = true;
+    };
+  }, [timer.taskId]);
 
-  const { clientId, connectionState } = useTimerSync({
-    enabled: Boolean(user),
-    onRemoteSnapshot: handleRemoteSnapshot,
-  });
+  // Subscribe to authenticated /api/events/stream SSE via fetch + ReadableStream
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    const apiBase = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+
+    const unsubscribe = subscribeToSse({
+      url: `${apiBase}/events/stream`,
+      getToken: getActiveAuthToken,
+      onStatusChange: (status) => {
+        setSseStatus(status);
+      },
+      onEvent: ({ event, data }) => {
+        if (
+          event !== "focus.updated" &&
+          event !== "focus.completed" &&
+          event !== "focus.abandoned"
+        ) {
+          return;
+        }
+
+        let parsed: FocusSseEvent;
+        try {
+          parsed = JSON.parse(data) as FocusSseEvent;
+        } catch {
+          return;
+        }
+
+        if (!parsed?.session) return;
+
+        const dedupeKey = `${parsed.type}:${parsed.session.id}:${parsed.session.state}:${parsed.emittedAt}`;
+        if (lastSseEventKeyRef.current === dedupeKey) {
+          return;
+        }
+        lastSseEventKeyRef.current = dedupeKey;
+
+        const isFromAnotherTab =
+          Boolean(parsed.clientId) && parsed.clientId !== clientId;
+
+        if (parsed.type === "focus.updated") {
+          applyServerSession(parsed.session);
+          if (isFromAnotherTab) {
+            if (parsed.session.state === "RUNNING") {
+              toastRef.current.info("Timer synced from another tab", {
+                description: parsed.session.task?.title
+                  ? `Active on: ${parsed.session.task.title}`
+                  : "Focus session active elsewhere.",
+              });
+            } else if (parsed.session.state === "PAUSED") {
+              toastRef.current.info("Timer paused on another device", {
+                description: "Synced pause state across your open tabs.",
+              });
+            }
+          }
+          return;
+        }
+
+        if (parsed.type === "focus.completed") {
+          applyServerSession(parsed.session);
+          setPauseModalOpen(false);
+          void loadData();
+          if (isFromAnotherTab) {
+            toastRef.current.success("Focus session completed elsewhere", {
+              description: "Progress synced to this device.",
+            });
+          }
+          return;
+        }
+
+        if (parsed.type === "focus.abandoned") {
+          applyServerSession(parsed.session);
+          setPauseModalOpen(false);
+          void loadData();
+          if (isFromAnotherTab) {
+            toastRef.current.info("Focus session ended on another device", {
+              description: "Timer reconciled to idle state.",
+            });
+          }
+        }
+      },
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [user, clientId, applyServerSession, loadData]);
 
   // Clean ?preset=25|50 from URL after lazy state initialization
   useEffect(() => {
@@ -294,71 +443,45 @@ export function FocusPage() {
     setSearchParams(nextParams, { replace: true });
   }, [queryPresetParam, searchParams, setSearchParams]);
 
-  // Persist timer changes so page reload preserves exact timestamp-based remaining time
+  // Persist optimistic timer cache to localStorage
   useEffect(() => {
     savePersistedTimerState(timer);
   }, [timer]);
 
-  const finishActiveSession = useCallback(
-    async (
-      currentState: PersistedTimerState,
-      status: "COMPLETED" | "CANCELLED",
-    ) => {
+  const handleCompleteActiveSession = useCallback(
+    async (currentState: PersistedTimerState) => {
       if (completingRef.current) return;
       completingRef.current = true;
       setSubmitting(true);
       setError(null);
 
       try {
-        const elapsed = Math.max(
-          1,
-          computeElapsedSeconds(currentState, Date.now()),
-        );
         if (currentState.sessionId) {
-          await focusService.completeSession(currentState.sessionId, {
-            actualSeconds:
-              status === "COMPLETED" ? Math.max(elapsed, 60) : elapsed,
-            status,
-            clientId,
-          });
-        } else if (status === "COMPLETED") {
+          const result = await focusService.completeSession(
+            currentState.sessionId,
+            { clientId },
+          );
+          applyServerSession(result.session);
+        } else {
           const created = await focusService.startSession({
             taskId: currentState.taskId,
-            sessionType: currentState.mode,
-            plannedMinutes: Math.round(currentState.plannedSeconds / 60),
+            mode: toApiFocusMode(currentState.mode),
+            plannedDurationSec: currentState.plannedSeconds,
             clientId,
           });
-          await focusService.completeSession(created.id, {
-            actualSeconds: Math.max(elapsed, 60),
-            status: "COMPLETED",
+          const result = await focusService.completeSession(created.id, {
             clientId,
           });
+          applyServerSession(result.session);
         }
 
-        const nextIdle = createIdleTimerState(
-          currentState.mode,
-          Math.round(currentState.plannedSeconds / 60),
-          currentState.taskId,
-          currentState.taskTitle,
-        );
-        setTimer(nextIdle);
-        savePersistedTimerState(nextIdle);
-        const msg =
-          status === "COMPLETED"
-            ? `${MODE_LABELS[currentState.mode]} session recorded.`
-            : "Session reset.";
+        const msg = `${MODE_LABELS[currentState.mode]} session recorded.`;
         setStatusMessage(msg);
-        if (status === "COMPLETED") {
-          toast.success(`${MODE_LABELS[currentState.mode]} session completed`, {
-            description: currentState.taskTitle
-              ? `Linked to: ${currentState.taskTitle}`
-              : "Logged to your focus history.",
-          });
-        } else {
-          toast.info("Session cancelled", {
-            description: "Timer reset and ready for your next block.",
-          });
-        }
+        toast.success(`${MODE_LABELS[currentState.mode]} session completed`, {
+          description: currentState.taskTitle
+            ? `Linked to: ${currentState.taskTitle}`
+            : "Logged to your focus history.",
+        });
         await loadData();
       } catch (err) {
         const msg = extractApiErrorMessage(err, "Could not save focus session.");
@@ -369,10 +492,10 @@ export function FocusPage() {
         completingRef.current = false;
       }
     },
-    [clientId, loadData, toast],
+    [applyServerSession, clientId, loadData, toast],
   );
 
-  // Tick UI clock every 250ms while running (elapsed/remaining always computed from Date.now())
+  // Tick UI clock every 250ms while running (remaining always computed from Date.now())
   useEffect(() => {
     if (!timer.running) return;
     const interval = window.setInterval(() => {
@@ -381,12 +504,12 @@ export function FocusPage() {
       const rem = computeRemainingSeconds(timer, currentNow);
       if (rem <= 0) {
         window.clearInterval(interval);
-        void finishActiveSession(timer, "COMPLETED");
+        void handleCompleteActiveSession(timer);
       }
     }, 250);
 
     return () => window.clearInterval(interval);
-  }, [timer, finishActiveSession]);
+  }, [timer, handleCompleteActiveSession]);
 
   const remainingSeconds = computeRemainingSeconds(timer, nowMs);
   const progressPct = Math.min(
@@ -394,7 +517,8 @@ export function FocusPage() {
     Math.max(
       0,
       Math.round(
-        ((timer.plannedSeconds - remainingSeconds) / timer.plannedSeconds) *
+        ((timer.plannedSeconds - remainingSeconds) /
+          Math.max(1, timer.plannedSeconds)) *
           100,
       ),
     ),
@@ -437,7 +561,7 @@ export function FocusPage() {
   }, [selectedTask, selectedHabit, focusPlan]);
 
   const handleSelectMode = (mode: FocusMode) => {
-    if (timer.running) return;
+    if (timer.running || timer.sessionId) return;
     const mins = defaultDurations[mode];
     setCustomMinutes(mins);
     setStatusMessage(null);
@@ -487,26 +611,25 @@ export function FocusPage() {
     setStatusMessage(null);
     setSubmitting(true);
     const isResuming = Boolean(timer.sessionId);
+
     try {
-      let sessionId = timer.sessionId;
-      if (!sessionId) {
-        const created = await focusService.startSession({
+      if (!timer.sessionId) {
+        const started = await focusService.startSession({
           taskId: timer.taskId,
-          sessionType: timer.mode,
-          plannedMinutes: Math.round(timer.plannedSeconds / 60),
+          mode: toApiFocusMode(timer.mode),
+          plannedDurationSec: timer.plannedSeconds,
           notes: selectedHabit ? `Habit: ${selectedHabit.name}` : undefined,
           clientId,
         });
-        sessionId = created.id;
+        applyServerSession(started);
       } else {
-        await focusService.resumeSession(sessionId, {
-          remainingSeconds: Math.max(1, remainingSeconds),
+        const resumed = await focusService.resumeSession(
+          timer.sessionId,
           clientId,
-        });
+        );
+        applyServerSession(resumed);
       }
-      const now = Date.now();
-      setNowMs(now);
-      setTimer((prev) => transitionStartOrResume(prev, sessionId, now));
+
       toast.info(
         isResuming
           ? "Session resumed"
@@ -518,6 +641,18 @@ export function FocusPage() {
         },
       );
     } catch (err) {
+      // Gracefully reconcile to active session on 409 Conflict
+      const conflictSession = extractActiveSessionConflict(err);
+      if (conflictSession) {
+        applyServerSession(conflictSession);
+        toast.info("Synced to active focus session", {
+          description: conflictSession.task?.title
+            ? `Already running: ${conflictSession.task.title}`
+            : "Restored your active session from the server.",
+        });
+        return;
+      }
+
       const msg = extractApiErrorMessage(err, "Could not start focus session.");
       setError(msg);
       toast.error("Could not start session", { description: msg });
@@ -526,43 +661,81 @@ export function FocusPage() {
     }
   };
 
-  const handlePause = async () => {
-    const now = Date.now();
-    const pausedState = transitionPause(timer, now);
-    setNowMs(now);
-    setTimer(pausedState);
-    toast.info("Session paused", {
-      description: "Synced pause state across your open tabs.",
-    });
+  const openPauseContextModal = (intent: PauseContextIntent) => {
+    setPauseModalIntent(intent);
+    setPauseModalOpen(true);
+  };
 
-    if (pausedState.sessionId) {
-      try {
-        await focusService.pauseSession(pausedState.sessionId, {
-          remainingSeconds: pausedState.remainingSecondsWhenPaused,
-          actualSeconds: pausedState.accumulatedSeconds,
+  const handlePauseOrAbandonSubmit = async (
+    payload: PauseContextSubmission,
+  ) => {
+    if (!timer.sessionId) {
+      setPauseModalOpen(false);
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      if (pauseModalIntent === "pause") {
+        const result = await focusService.pauseSession(timer.sessionId, {
+          ...payload,
           clientId,
         });
-      } catch {
-        // Local pause already applied cleanly
+        applyServerSession(result.session);
+        if (result.contextSnapshot) {
+          setLatestContextSnapshot(result.contextSnapshot);
+        }
+        setPauseModalOpen(false);
+        toast.info("Session paused", {
+          description: result.contextSnapshot
+            ? "Saved your context breadcrumb for quick recovery."
+            : "Synced pause state across your open tabs.",
+        });
+      } else {
+        const result = await focusService.abandonSession(timer.sessionId, {
+          ...payload,
+          clientId,
+        });
+        applyServerSession(result.session);
+        if (result.contextSnapshot) {
+          setLatestContextSnapshot(result.contextSnapshot);
+        }
+        setPauseModalOpen(false);
+        setStatusMessage("Focus session ended early.");
+        toast.info("Session ended early", {
+          description: result.contextSnapshot
+            ? "Context breadcrumb saved for your next block."
+            : "Timer reset and ready for your next block.",
+        });
+        await loadData();
       }
+    } catch (err) {
+      const msg = extractApiErrorMessage(
+        err,
+        pauseModalIntent === "pause"
+          ? "Could not pause focus session."
+          : "Could not end focus session.",
+      );
+      setError(msg);
+      toast.error("Action failed", { description: msg });
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleReset = async () => {
-    if (timer.sessionId) {
-      await finishActiveSession(timer, "CANCELLED");
-    } else {
-      setTimer(
-        createIdleTimerState(
-          timer.mode,
-          customMinutes,
-          timer.taskId,
-          timer.taskTitle,
-        ),
-      );
-      setStatusMessage(null);
-      toast.info("Timer reset");
-    }
+  const handleIdleReset = () => {
+    const idle = createIdleTimerState(
+      timer.mode,
+      customMinutes,
+      timer.taskId,
+      timer.taskTitle,
+    );
+    setTimer(idle);
+    savePersistedTimerState(idle);
+    setStatusMessage(null);
+    toast.info("Timer reset");
   };
 
   const handleApplyAdaptivePreset = (minutes: 25 | 50) => {
@@ -618,34 +791,50 @@ export function FocusPage() {
     timer.mode === "FOCUS" &&
     Math.round(timer.plannedSeconds / 60) === adaptiveBanner.recommendedMinutes;
 
+  const effectiveSseStatus: SseConnectionStatus = user
+    ? sseStatus
+    : "disconnected";
+
+  const syncLabel =
+    effectiveSseStatus === "connected"
+      ? "Live Sync"
+      : effectiveSseStatus === "reconnecting"
+        ? "Reconnecting"
+        : effectiveSseStatus === "connecting"
+          ? "Connecting"
+          : "Offline";
+
+  const syncToneClass =
+    effectiveSseStatus === "connected"
+      ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-300"
+      : effectiveSseStatus === "reconnecting"
+        ? "border-amber-200/80 bg-amber-50/70 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-300"
+        : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400";
+
+  const syncDotClass =
+    effectiveSseStatus === "connected"
+      ? "bg-emerald-500"
+      : effectiveSseStatus === "reconnecting"
+        ? "bg-amber-500"
+        : "bg-slate-400";
+
+  const activeContextSnapshot =
+    timer.taskId && latestContextSnapshot?.taskId === timer.taskId
+      ? latestContextSnapshot
+      : null;
+
+  const linkedTaskTitleForModal = timer.taskId
+    ? (selectedTask?.title ?? timer.taskTitle ?? "Linked task")
+    : null;
+
   return (
     <div className="space-y-8">
       <ScrollReveal immediate yOffset={10}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-                Focus mode
-              </h1>
-              <span
-                data-testid="timer-sync-indicator"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
-              >
-                <Radio
-                  className={`h-3.5 w-3.5 ${
-                    connectionState === "connected"
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-slate-400"
-                  }`}
-                  aria-hidden="true"
-                />
-                {connectionState === "connected"
-                  ? "Multi-tab live sync"
-                  : connectionState === "reconnecting"
-                    ? "Reconnecting sync…"
-                    : "Connecting sync…"}
-              </span>
-            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              Focus mode
+            </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Run distraction-free work blocks synced live across tabs and devices.
             </p>
@@ -755,48 +944,68 @@ export function FocusPage() {
       </AnimatePresence>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Main Timer Surface */}
+        {/* Main Timer Column */}
         <ScrollReveal immediate delay={0.04} className="space-y-6 lg:col-span-7">
+          {/* Task Context Recovery Breadcrumb (above timer when linked task has a saved snapshot) */}
+          <ResumeContextBanner
+            snapshot={activeContextSnapshot}
+            taskTitle={selectedTask?.title ?? timer.taskTitle}
+          />
+
           <section
             aria-label="Focus timer"
             className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
           >
-            {/* Mode Tabs with Shared-Element Gliding Indicator */}
-            <div
-              role="tablist"
-              aria-label="Session mode"
-              className="inline-flex w-full rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
-            >
-              {(["FOCUS", "SHORT_BREAK", "LONG_BREAK"] as FocusMode[]).map(
-                (mode) => {
-                  const active = timer.mode === mode;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      disabled={timer.running}
-                      onClick={() => handleSelectMode(mode)}
-                      className={`relative min-h-[36px] flex-1 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
-                        active
-                          ? "text-slate-900 dark:text-slate-100"
-                          : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="focus-mode-tab-indicator"
-                          transition={SPRING_TAB}
-                          aria-hidden="true"
-                          className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
-                        />
-                      )}
-                      <span className="relative z-10">{MODE_LABELS[mode]}</span>
-                    </button>
-                  );
-                },
-              )}
+            {/* Timer Header: Mode Tabs + Live Sync Status Pill */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                role="tablist"
+                aria-label="Session mode"
+                className="inline-flex w-full rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
+              >
+                {(["FOCUS", "SHORT_BREAK", "LONG_BREAK"] as FocusMode[]).map(
+                  (mode) => {
+                    const active = timer.mode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        disabled={timer.running || Boolean(timer.sessionId)}
+                        onClick={() => handleSelectMode(mode)}
+                        className={`relative min-h-[36px] flex-1 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
+                          active
+                            ? "text-slate-900 dark:text-slate-100"
+                            : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="focus-mode-tab-indicator"
+                            transition={SPRING_TAB}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
+                          />
+                        )}
+                        <span className="relative z-10">{MODE_LABELS[mode]}</span>
+                      </button>
+                    );
+                  },
+                )}
+              </div>
+
+              <span
+                data-testid="timer-sync-indicator"
+                data-sync-status={effectiveSseStatus}
+                className={`inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:self-center ${syncToneClass}`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${syncDotClass}`}
+                  aria-hidden="true"
+                />
+                {syncLabel}
+              </span>
             </div>
 
             {/* Clock Display */}
@@ -829,12 +1038,19 @@ export function FocusPage() {
                   size="lg"
                   loading={submitting}
                   onClick={handleStartOrResume}
+                  data-testid="focus-start-resume-btn"
                 >
                   <Play className="h-4 w-4" aria-hidden="true" />
                   {timer.sessionId ? "Resume" : "Start session"}
                 </Button>
               ) : (
-                <Button size="lg" variant="secondary" onClick={handlePause}>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  disabled={submitting}
+                  onClick={() => openPauseContextModal("pause")}
+                  data-testid="focus-pause-btn"
+                >
                   <Pause className="h-4 w-4" aria-hidden="true" />
                   Pause
                 </Button>
@@ -845,22 +1061,36 @@ export function FocusPage() {
                   size="lg"
                   variant="secondary"
                   disabled={submitting}
-                  onClick={() => finishActiveSession(timer, "COMPLETED")}
+                  onClick={() => handleCompleteActiveSession(timer)}
+                  data-testid="focus-complete-btn"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Complete &amp; log
                 </Button>
               )}
 
-              <Button
-                size="lg"
-                variant="ghost"
-                disabled={submitting}
-                onClick={handleReset}
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Reset
-              </Button>
+              {timer.sessionId ? (
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  disabled={submitting}
+                  onClick={() => openPauseContextModal("abandon")}
+                  data-testid="focus-end-early-btn"
+                >
+                  <Square className="h-3.5 w-3.5" aria-hidden="true" />
+                  End early
+                </Button>
+              ) : (
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  disabled={submitting}
+                  onClick={handleIdleReset}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Reset
+                </Button>
+              )}
             </div>
 
             {/* Session Configuration */}
@@ -876,7 +1106,7 @@ export function FocusPage() {
                   id="focus-task-select"
                   value={timer.taskId ?? ""}
                   onChange={(e) => handleTaskChange(e.target.value)}
-                  disabled={timer.running}
+                  disabled={timer.running || Boolean(timer.sessionId)}
                   className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   <option value="">No task linked</option>
@@ -899,7 +1129,7 @@ export function FocusPage() {
                   id="focus-habit-select"
                   value={selectedHabitId}
                   onChange={(e) => handleHabitChange(e.target.value)}
-                  disabled={timer.running}
+                  disabled={timer.running || Boolean(timer.sessionId)}
                   className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   <option value="">No habit linked</option>
@@ -926,7 +1156,9 @@ export function FocusPage() {
                   value={customMinutes}
                   disabled={timer.running || Boolean(timer.sessionId)}
                   onChange={(e) =>
-                    handleDurationChange(Number.parseInt(e.target.value, 10) || 25)
+                    handleDurationChange(
+                      Number.parseInt(e.target.value, 10) || 25,
+                    )
                   }
                   className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm tabular-nums text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
@@ -1149,11 +1381,13 @@ export function FocusPage() {
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {MODE_LABELS[s.sessionType]} ·{" "}
-                          {s.status === "COMPLETED"
-                            ? "Completed"
-                            : s.status === "CANCELLED"
-                              ? "Cancelled"
-                              : "In progress"}
+                          {s.state === "ABANDONED"
+                            ? "Ended early"
+                            : s.status === "COMPLETED"
+                              ? "Completed"
+                              : s.status === "CANCELLED"
+                                ? "Cancelled"
+                                : "In progress"}
                         </p>
                       </div>
                       <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
@@ -1167,6 +1401,16 @@ export function FocusPage() {
           </ScrollReveal>
         </div>
       </div>
+
+      {/* Interruption Logger & Context Snapshot Modal */}
+      <PauseContextModal
+        open={pauseModalOpen}
+        intent={pauseModalIntent}
+        taskTitle={linkedTaskTitleForModal}
+        submitting={submitting}
+        onCancel={() => setPauseModalOpen(false)}
+        onSubmit={handlePauseOrAbandonSubmit}
+      />
 
       {/* AI Focus Session Breakdown Modal */}
       <AiUniversalBreakdownModal
@@ -1194,12 +1438,20 @@ export function FocusPage() {
         label={timer.taskTitle || `${MODE_LABELS[timer.mode]} session`}
         onToggleRun={() => {
           if (timer.running) {
-            void handlePause();
+            setSanctuaryOpen(false);
+            openPauseContextModal("pause");
           } else {
             void handleStartOrResume();
           }
         }}
-        onReset={() => void handleReset()}
+        onReset={() => {
+          if (timer.sessionId) {
+            setSanctuaryOpen(false);
+            openPauseContextModal("abandon");
+          } else {
+            handleIdleReset();
+          }
+        }}
       />
     </div>
   );

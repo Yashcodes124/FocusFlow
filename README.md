@@ -12,7 +12,7 @@ FocusFlow is a full-stack productivity workspace that connects daily task execut
 - **Global Keyboard Shortcuts**: Workspace-wide navigation and capture shortcuts — `Ctrl+N` / `Alt+N` / `N` (new task from any page), `Ctrl+K` / `Cmd+K` (jump to task search), `Ctrl+Shift+A` / `Alt+A` (AI Task Decomposer), `Ctrl+Shift+D` (toggle theme), two-key `G` navigation chords (`G` then `D`/`T`/`H`/`F`/`N`/`S`), and `?` to open the Keyboard Shortcuts cheat sheet.
 - **Context-Aware AI Task Decomposer & Effort Estimator**: Break broad goals into 3–6 prioritized, Pomodoro-sized subtasks (`1–4` Pomodoros each) informed by your existing categories, tags, and pending workload, with inline editing and atomic batch creation (`POST /api/ai/decompose-task` + `POST /api/tasks/bulk`).
 - **Habit Tracking & Streaks**: Daily/weekly/monthly habits with timezone-aware check-ins, 7-day history tracking, and calculated current/best streaks.
-- **Resilient Focus Timer**: Pomodoro focus and break modes linked to tasks, backed by wall-clock timestamps in `localStorage` so active timers survive page refreshes, with persisted session logging to PostgreSQL.
+- **Server-Authoritative Focus Timer & Context Recovery**: Pomodoro focus and break blocks synced live across tabs/devices via authenticated Server-Sent Events (`/api/events/stream`), with an interruption logger, task context breadcrumbs (`Where I stopped` + `Exact next micro-step` + reference link), and durable `pg-boss` background jobs backed by PostgreSQL.
 - **Notes & Task Extraction**: Searchable, pinnable notes with deterministic extraction of `- [ ]` checkboxes and `TODO:` / `ACTION:` lines directly into Tasks.
 - **Workspace Settings**: Profile management, persisted light/dark mode toggle, timezone, customizable Pomodoro durations, and category/tag management.
 
@@ -43,3 +43,4 @@ npm start
 - [Local Setup](./docs/setup.md) — Prerequisites, installation steps, environment variable reference, and npm scripts.
 - [API & Data Reference](./docs/api-and-data.md) — PostgreSQL schema with Mermaid ER diagram and complete REST endpoint reference.
 - [Deployment](./docs/deployment.md) — Build pipeline, production environment requirements, and Node.js PaaS deployment checklist.
+- [Phase 1: Focus Sync & Context Recovery](./docs/phase-1-focus-sync.md) — Detailed record of Phases 1A–1C (schema extensions, `pg-boss` queue, Focus state machine, authenticated SSE, and frontend recovery UX).

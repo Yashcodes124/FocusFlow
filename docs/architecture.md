@@ -7,10 +7,10 @@ FocusFlow is a full-stack TypeScript productivity workspace organized as an npm 
 | Layer | Technologies | Key Files |
 | --- | --- | --- |
 | Frontend | React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`), React Hook Form, Zod 4, Axios, Lucide icons | `client/src/App.tsx`, `client/vite.config.ts`, `client/src/lib/api.ts` |
-| Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors` | `server/src/app.ts`, `server/src/server.ts` |
+| Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts` |
 | Optional OAuth | Firebase Auth client SDK (`firebase/auth`) + `firebase-admin` server ID token verification (dynamically enabled only when configured) | `client/src/lib/firebase.ts`, `server/src/lib/firebase-admin.ts` |
 | Database | PostgreSQL via `pg.Pool` and Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`) | `src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts` |
-| Testing | Node built-in test runner (`node:test`) executed with `tsx` | `server/src/tests/*.test.ts`, `client/src/utils/*.test.ts` |
+| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `client/src/**/*.vitest.test.ts` |
 
 ## System Architecture Diagram
 
@@ -44,38 +44,40 @@ flowchart LR
 │   └── src/
 │       ├── App.tsx             # Route table & ProtectedWorkspace wrapper
 │       ├── context/            # AuthContext (session restore, theme sync, logout)
-│       ├── lib/                # Axios client + interceptors, optional Firebase init
+│       ├── lib/                # Axios client + interceptors, fetch SSE client (sseClient.ts), optional Firebase init
 │       ├── components/         # AppLayout shell, ProtectedRoute, TaskFormModal, ShortcutsHelpModal, UI primitives
-│       ├── features/           # Domain types, Zod form schemas, and API service clients
+│       ├── features/           # Domain types, Zod form schemas, focused UI components, and API service clients
 │       │   ├── auth/
 │       │   ├── dashboard/
-│       │   ├── focus/
+│       │   ├── focus/          # focusService.ts, PauseContextModal, ResumeContextBanner
 │       │   ├── habits/
 │       │   ├── notes/
 │       │   └── tasks/
 │       ├── pages/              # Route views (Auth, Dashboard, Tasks, Habits, Focus, Notes, Settings)
-│       └── utils/              # Date formatting, Focus Timer state machine, task search, shortcuts, attachments
+│       └── utils/              # Date formatting, Focus Timer helpers, task search, shortcuts, attachments
 ├── server/                     # Express 5 + TypeScript API workspace
 │   ├── tsconfig.json           # Compiles server/src and ../src/db into server/dist
 │   └── src/
-│       ├── server.ts           # HTTP listener on 0.0.0.0:$PORT (default 3000)
-│       ├── app.ts              # Express app, CORS, security headers, API mounts, SPA serving
+│       ├── server.ts           # HTTP listener on 0.0.0.0:$PORT (default 3000) + pg-boss lifecycle hooks
+│       ├── app.ts              # Express app, CORS, security headers, API mounts (/api/*), SPA serving
+│       ├── events/             # Per-user in-memory SSE hub (sseHub.ts)
+│       ├── workers/            # Durable PostgreSQL background job queue via pg-boss (queue.ts)
 │       ├── lib/                # Env validation, AppError factories, optional Firebase Admin
 │       ├── middlewares/        # Auth (JWT + optional Firebase), rate limiting, error handling
-│       ├── routes/             # Express routers mounted under /api/*
+│       ├── routes/             # Express routers mounted under /api/* (including /api/events/stream)
 │       ├── controllers/        # HTTP request parsing & JSON response envelopes
 │       ├── validators/         # Zod request body & query schemas
-│       ├── services/           # Business rules, ownership verification, aggregations
+│       ├── services/           # Business rules, focus state machine, ownership checks, aggregations
 │       ├── repositories/       # Drizzle ORM PostgreSQL queries
 │       ├── utils/              # JWT signing/verification, streak engine, note task extractor
-│       └── tests/              # Pure logic unit tests & live PostgreSQL integration tests
+│       └── tests/              # Pure logic unit tests & live PostgreSQL integration tests (node:test + Vitest)
 ├── src/
 │   └── db/                     # Shared Drizzle PostgreSQL layer
-│       ├── schema.ts           # 11 PostgreSQL tables, enums, indexes, and Drizzle relations
+│       ├── schema.ts           # 13 PostgreSQL tables, enums, indexes, and Drizzle relations
 │       ├── index.ts            # Lazy global pg.Pool (Cloud SQL discrete vars or DATABASE_URL)
 │       └── drizzle.config.ts   # Drizzle Kit schema push/migration config
 ├── shared/
-│   └── types/                  # Shared API contract type definitions
+│   └── types/                  # Shared API & SSE contract DTOs (focus.ts)
 └── docs/                       # Project documentation and UI screenshots
 ```
 
@@ -124,8 +126,11 @@ sequenceDiagram
 - **Optional Google Sign-In**: When `firebase-applet-config.json` or `VITE_FIREBASE_*` / `FIREBASE_PROJECT_ID` is configured, `client/src/lib/firebase.ts` and `server/src/lib/firebase-admin.ts` enable Google Sign-In via popup. Firebase ID tokens are stored only in memory (`inMemoryToken` in `client/src/lib/api.ts`), verified server-side, and upserted into `users`. When unconfigured, the server boots cleanly and the UI hides the Google Sign-In button.
 - **Unauthorized interceptor**: Any non-auth `401` response clears tokens and triggers `AuthContext`'s unauthorized handler.
 
-### 3. Wall-Clock Focus Timer Persistence
-`client/src/utils/focusTimer.ts` persists active session state under `localStorage` key `focusflow_active_timer_v1` using epoch timestamps (`targetEndAt`, `sessionStartedAt`, `segmentStartedAt`) and `accumulatedSeconds`. Remaining and elapsed seconds are computed from `Date.now()` rather than counting interval ticks, preventing drift across background tabs and full page reloads.
+### 3. Server-Authoritative Focus Timer, Authenticated SSE Sync & Durable Queue
+- **Server-authoritative state machine (`server/src/services/focus.service.ts`)**: Active focus sessions are stored in PostgreSQL with `state` (`RUNNING | PAUSED | COMPLETED | ABANDONED`), `elapsed_sec`, `planned_duration_sec`, `started_at`, `paused_at`, and `last_resumed_at`. On load, `FocusPage.tsx` calls `GET /api/focus/active` and reconciles any optimistic `localStorage` cache (`focusflow_active_timer_v1`) to the server's wall-clock timestamps. Single active session per user is enforced via `409 Conflict` returning `{ error, activeSession }`.
+- **Authenticated SSE cross-tab sync (`server/src/events/sseHub.ts`, `client/src/lib/sseClient.ts`)**: `FocusPage.tsx` connects to `GET /api/events/stream` via native `fetch` + `ReadableStream` with `Authorization: Bearer <token>` (never query-string JWTs) and automatic exponential backoff (`1s → 15s`). State transitions broadcast `focus.updated`, `focus.completed`, and `focus.abandoned` to every open tab for that user.
+- **Interruption & context recovery (`PauseContextModal.tsx`, `ResumeContextBanner.tsx`)**: Pausing or abandoning a session optionally persists an interruption (`focus_interruptions`) and a task context breadcrumb (`task_context_snapshots`) surfaced automatically above the timer whenever that task is selected.
+- **Durable background jobs (`server/src/workers/queue.ts`)**: `pg-boss` manages persistent scheduled jobs (such as recurring email reminders) directly in PostgreSQL, started in `server/src/server.ts` and stopped cleanly on `SIGINT`/`SIGTERM`.
 
 ![Focus Timer Workspace](./images/focus.png)
 

@@ -1,22 +1,384 @@
-import { Errors } from "../lib/errors.js";
+import type {
+  ActiveFocusSessionDTO,
+  ActiveFocusSessionTaskDTO,
+  FocusInterruptionDTO,
+  FocusSessionState,
+  FocusSseEvent,
+  TaskContextSnapshotDTO,
+} from "../../../shared/types/focus.js";
+import { broadcastToUser } from "../events/sseHub.js";
+import { AppError, Errors } from "../lib/errors.js";
 import {
   completeFocusSessionByIdAndUser,
+  computeElapsedDeltaSec,
   createFocusSession,
+  createServerFocusSession,
+  findActiveFocusSessionByUser,
   findFocusSessionByIdAndUser,
+  findLatestTaskContextSnapshot,
+  finishServerFocusSessionTx,
   listCompletedFocusSessionsSince,
   listFocusSessionsByUser,
+  listSessionInterruptions,
   pauseFocusSessionByIdAndUser,
+  pauseServerFocusSessionTx,
   resumeFocusSessionByIdAndUser,
+  resumeServerFocusSessionTx,
+  type FocusInterruptionRow,
+  type FocusSessionRow,
+  type TaskContextSnapshotRow,
 } from "../repositories/focus.repository.js";
 import { findTaskByIdAndUser } from "../repositories/task.repository.js";
 import { addDaysToDateKey, formatLocalDate } from "../utils/streak.js";
 import { timerStreamService } from "./timerStreamService.js";
 import type {
+  AbandonServerFocusSessionInput,
   CompleteFocusSessionInput,
+  CompleteServerFocusSessionInput,
+  FocusMode,
   PauseFocusSessionInput,
+  PauseServerFocusSessionInput,
   ResumeFocusSessionInput,
+  ResumeServerFocusSessionInput,
   StartFocusSessionInput,
+  StartServerFocusSessionInput,
 } from "../validators/focus.validator.js";
+
+export class ActiveFocusSessionConflictError extends AppError {
+  public readonly activeSession: ActiveFocusSessionDTO;
+
+  constructor(message: string, activeSession: ActiveFocusSessionDTO) {
+    super(message, 409, "CONFLICT");
+    this.name = "ActiveFocusSessionConflictError";
+    this.activeSession = activeSession;
+  }
+}
+
+export function mapFocusModeToSessionType(
+  mode: FocusMode,
+): "FOCUS" | "SHORT_BREAK" | "LONG_BREAK" {
+  switch (mode) {
+    case "short_break":
+      return "SHORT_BREAK";
+    case "long_break":
+      return "LONG_BREAK";
+    case "focus":
+    default:
+      return "FOCUS";
+  }
+}
+
+export function computeLiveFocusMetrics(
+  session: {
+    state: FocusSessionState;
+    plannedMinutes: number;
+    plannedDurationSec: number | null;
+    elapsedSec: number;
+    startedAt: Date;
+    lastResumedAt: Date | null;
+  },
+  now: Date = new Date(),
+): {
+  plannedDurationSec: number;
+  elapsedSec: number;
+  remainingSec: number;
+} {
+  const plannedDurationSec =
+    session.plannedDurationSec ?? Math.max(60, session.plannedMinutes * 60);
+
+  let elapsedSec = Math.max(0, session.elapsedSec);
+  if (session.state === "RUNNING") {
+    const anchor = session.lastResumedAt ?? session.startedAt;
+    elapsedSec += computeElapsedDeltaSec(anchor, now);
+  }
+
+  const remainingSec =
+    session.state === "COMPLETED" || session.state === "ABANDONED"
+      ? 0
+      : Math.max(0, plannedDurationSec - elapsedSec);
+
+  return {
+    plannedDurationSec,
+    elapsedSec,
+    remainingSec,
+  };
+}
+
+export function toFocusInterruptionDTO(
+  row: FocusInterruptionRow,
+): FocusInterruptionDTO {
+  return {
+    id: row.id,
+    sessionId: row.sessionId,
+    userId: row.userId,
+    source: row.source,
+    note: row.note ?? null,
+    resumedAt: row.resumedAt ? row.resumedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function toTaskContextSnapshotDTO(
+  row: TaskContextSnapshotRow,
+): TaskContextSnapshotDTO {
+  return {
+    id: row.id,
+    taskId: row.taskId,
+    userId: row.userId,
+    sessionId: row.sessionId ?? null,
+    stoppedAt: row.stoppedAt,
+    nextMicroStep: row.nextMicroStep,
+    referenceUrl: row.referenceUrl ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+async function hydrateActiveFocusSessionDTO(
+  session: FocusSessionRow,
+  userId: string,
+  now: Date = new Date(),
+): Promise<ActiveFocusSessionDTO> {
+  const [taskRow, latestSnapshotRow, interruptionRows] = await Promise.all([
+    session.taskId
+      ? findTaskByIdAndUser(session.taskId, userId)
+      : Promise.resolve(null),
+    session.taskId
+      ? findLatestTaskContextSnapshot(session.taskId, userId)
+      : Promise.resolve(null),
+    listSessionInterruptions(session.id, userId),
+  ]);
+
+  const metrics = computeLiveFocusMetrics(session, now);
+
+  const task: ActiveFocusSessionTaskDTO | null = taskRow
+    ? {
+        id: taskRow.id,
+        title: taskRow.title,
+        priority: taskRow.priority,
+        status: taskRow.status,
+        pitfallsToAvoid: taskRow.pitfallsToAvoid ?? [],
+      }
+    : null;
+
+  return {
+    id: session.id,
+    userId: session.userId,
+    taskId: session.taskId ?? null,
+    sessionType: session.sessionType,
+    state: session.state,
+    plannedDurationSec: metrics.plannedDurationSec,
+    elapsedSec: metrics.elapsedSec,
+    remainingSec: metrics.remainingSec,
+    startedAt: session.startedAt.toISOString(),
+    pausedAt: session.pausedAt ? session.pausedAt.toISOString() : null,
+    lastResumedAt: session.lastResumedAt
+      ? session.lastResumedAt.toISOString()
+      : null,
+    endedAt: session.endedAt ? session.endedAt.toISOString() : null,
+    notes: session.notes ?? null,
+    task,
+    latestContextSnapshot: latestSnapshotRow
+      ? toTaskContextSnapshotDTO(latestSnapshotRow)
+      : null,
+    interruptions: interruptionRows.map(toFocusInterruptionDTO),
+    serverTime: now.toISOString(),
+  };
+}
+
+function broadcastFocusEvent(
+  userId: string,
+  eventType: FocusSseEvent["type"],
+  session: ActiveFocusSessionDTO,
+  clientId?: string | null,
+  now: Date = new Date(),
+): void {
+  const payload: FocusSseEvent = {
+    type: eventType,
+    session,
+    clientId: clientId ?? null,
+    emittedAt: now.toISOString(),
+  };
+  broadcastToUser(userId, eventType, payload);
+}
+
+// --- Phase 1B Server-Authoritative Focus State Machine Services ---
+
+export const getActiveFocusSessionService = async (
+  userId: string,
+  now: Date = new Date(),
+): Promise<ActiveFocusSessionDTO | null> => {
+  const active = await findActiveFocusSessionByUser(userId);
+  if (!active) {
+    return null;
+  }
+  return hydrateActiveFocusSessionDTO(active, userId, now);
+};
+
+export const startServerFocusSessionService = async (
+  userId: string,
+  input: StartServerFocusSessionInput,
+  now: Date = new Date(),
+): Promise<ActiveFocusSessionDTO> => {
+  const existingActive = await findActiveFocusSessionByUser(userId);
+  if (existingActive) {
+    const activeDto = await hydrateActiveFocusSessionDTO(
+      existingActive,
+      userId,
+      now,
+    );
+    throw new ActiveFocusSessionConflictError(
+      "An active focus session is already in progress",
+      activeDto,
+    );
+  }
+
+  if (input.taskId) {
+    const task = await findTaskByIdAndUser(input.taskId, userId);
+    if (!task) {
+      throw Errors.badRequest("Selected task was not found");
+    }
+  }
+
+  const created = await createServerFocusSession({
+    userId,
+    taskId: input.taskId ?? null,
+    sessionType: mapFocusModeToSessionType(input.mode),
+    plannedDurationSec: input.plannedDurationSec,
+    notes: input.notes ?? null,
+    now,
+  });
+
+  const dto = await hydrateActiveFocusSessionDTO(created, userId, now);
+  broadcastFocusEvent(userId, "focus.updated", dto, input.clientId, now);
+  return dto;
+};
+
+export const pauseServerFocusSessionService = async (
+  sessionId: string,
+  userId: string,
+  input: PauseServerFocusSessionInput = {},
+  now: Date = new Date(),
+): Promise<{
+  session: ActiveFocusSessionDTO;
+  interruption: FocusInterruptionDTO | null;
+  contextSnapshot: TaskContextSnapshotDTO | null;
+}> => {
+  const result = await pauseServerFocusSessionTx({
+    sessionId,
+    userId,
+    now,
+    interruption: input.interruption,
+    contextSnapshot: input.contextSnapshot,
+  });
+
+  const dto = await hydrateActiveFocusSessionDTO(result.session, userId, now);
+  broadcastFocusEvent(userId, "focus.updated", dto, input.clientId, now);
+
+  return {
+    session: dto,
+    interruption: result.interruption
+      ? toFocusInterruptionDTO(result.interruption)
+      : null,
+    contextSnapshot: result.contextSnapshot
+      ? toTaskContextSnapshotDTO(result.contextSnapshot)
+      : null,
+  };
+};
+
+export const resumeServerFocusSessionService = async (
+  sessionId: string,
+  userId: string,
+  input: ResumeServerFocusSessionInput = {},
+  now: Date = new Date(),
+): Promise<ActiveFocusSessionDTO> => {
+  const updated = await resumeServerFocusSessionTx({
+    sessionId,
+    userId,
+    now,
+  });
+
+  const dto = await hydrateActiveFocusSessionDTO(updated, userId, now);
+  broadcastFocusEvent(userId, "focus.updated", dto, input.clientId, now);
+  return dto;
+};
+
+export const completeServerFocusSessionService = async (
+  sessionId: string,
+  userId: string,
+  input: CompleteServerFocusSessionInput = {},
+  now: Date = new Date(),
+): Promise<{
+  session: ActiveFocusSessionDTO;
+  contextSnapshot: TaskContextSnapshotDTO | null;
+}> => {
+  const result = await finishServerFocusSessionTx({
+    sessionId,
+    userId,
+    targetState: "COMPLETED",
+    now,
+    notes: input.notes,
+    contextSnapshot: input.contextSnapshot,
+  });
+
+  const dto = await hydrateActiveFocusSessionDTO(result.session, userId, now);
+  broadcastFocusEvent(userId, "focus.completed", dto, input.clientId, now);
+
+  return {
+    session: dto,
+    contextSnapshot: result.contextSnapshot
+      ? toTaskContextSnapshotDTO(result.contextSnapshot)
+      : null,
+  };
+};
+
+export const abandonServerFocusSessionService = async (
+  sessionId: string,
+  userId: string,
+  input: AbandonServerFocusSessionInput = {},
+  now: Date = new Date(),
+): Promise<{
+  session: ActiveFocusSessionDTO;
+  interruption: FocusInterruptionDTO | null;
+  contextSnapshot: TaskContextSnapshotDTO | null;
+}> => {
+  const result = await finishServerFocusSessionTx({
+    sessionId,
+    userId,
+    targetState: "ABANDONED",
+    now,
+    notes: input.notes,
+    interruption: input.interruption,
+    contextSnapshot: input.contextSnapshot,
+  });
+
+  const dto = await hydrateActiveFocusSessionDTO(result.session, userId, now);
+  broadcastFocusEvent(userId, "focus.abandoned", dto, input.clientId, now);
+
+  return {
+    session: dto,
+    interruption: result.interruption
+      ? toFocusInterruptionDTO(result.interruption)
+      : null,
+    contextSnapshot: result.contextSnapshot
+      ? toTaskContextSnapshotDTO(result.contextSnapshot)
+      : null,
+  };
+};
+
+export const getLatestTaskContextSnapshotService = async (
+  taskId: string,
+  userId: string,
+): Promise<TaskContextSnapshotDTO | null> => {
+  const task = await findTaskByIdAndUser(taskId, userId);
+  if (!task) {
+    throw Errors.notFound("Task not found");
+  }
+
+  const latest = await findLatestTaskContextSnapshot(taskId, userId);
+  return latest ? toTaskContextSnapshotDTO(latest) : null;
+};
+
+// --- Legacy Backward-Compatible Focus Services ---
 
 export const startFocusSessionService = async (
   userId: string,
