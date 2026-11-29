@@ -2,7 +2,10 @@ import { z } from "zod";
 import { Errors } from "../lib/errors.js";
 
 export const MAX_ATTACHMENTS_PER_TASK = 2;
-export const MAX_ATTACHMENT_BYTES = 512 * 1024; // 512 KB
+export const MAX_ATTACHMENT_BYTES = 512 * 1024; // 512 KB (legacy base64 Postgres storage)
+
+export const MAX_OBJECT_ATTACHMENTS_PER_TASK = 5;
+export const MAX_OBJECT_ATTACHMENT_BYTES = 15 * 1024 * 1024; // 15 MB (object storage)
 
 export const ALLOWED_ATTACHMENT_MIME_TYPES = new Set<string>([
   "image/png",
@@ -15,6 +18,41 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = new Set<string>([
   "text/csv",
   "application/json",
 ]);
+
+export const ALLOWED_OBJECT_ATTACHMENT_MIME_TYPES = new Set<string>([
+  ...ALLOWED_ATTACHMENT_MIME_TYPES,
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/zip",
+  "application/x-zip-compressed",
+]);
+
+const BLOCKED_ATTACHMENT_EXTENSIONS = new Set<string>([
+  ".exe",
+  ".sh",
+  ".bat",
+  ".cmd",
+  ".msi",
+  ".com",
+  ".scr",
+  ".html",
+  ".htm",
+  ".xhtml",
+  ".svg",
+  ".js",
+  ".mjs",
+  ".cjs",
+]);
+
+export function hasBlockedAttachmentExtension(fileName: string): boolean {
+  const lower = fileName.trim().toLowerCase();
+  for (const ext of BLOCKED_ATTACHMENT_EXTENSIONS) {
+    if (lower.endsWith(ext)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function sanitizeAttachmentFileName(rawName: string): string {
   const base = rawName
@@ -39,7 +77,7 @@ export function normalizeAttachmentMimeType(
     return normalized;
   }
 
-  // Fallback for browsers that leave .md/.txt/.json/.csv MIME empty or octet-stream
+  // Fallback for browsers that leave MIME empty or application/octet-stream
   const lowerName = fileName.toLowerCase();
   if (lowerName.endsWith(".md") || lowerName.endsWith(".markdown")) {
     return "text/markdown";
@@ -54,6 +92,17 @@ export function normalizeAttachmentMimeType(
   }
   if (lowerName.endsWith(".webp")) return "image/webp";
   if (lowerName.endsWith(".gif")) return "image/gif";
+  if (lowerName.endsWith(".docx")) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  if (lowerName.endsWith(".xlsx")) {
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  }
+  if (lowerName.endsWith(".zip")) return "application/zip";
+  if (lowerName.endsWith(".html") || lowerName.endsWith(".htm")) {
+    return "text/html";
+  }
+  if (lowerName.endsWith(".svg")) return "image/svg+xml";
   return normalized || "application/octet-stream";
 }
 
@@ -109,4 +158,31 @@ export const createAttachmentSchema = z.object({
     .max(750_000, "Attachment exceeds the 512 KB size limit"),
 });
 
+export const presignAttachmentSchema = z.object({
+  fileName: z
+    .string({ error: "File name is required" })
+    .trim()
+    .min(1, "File name is required")
+    .max(200, "File name is too long"),
+  mimeType: z.string().trim().max(160).optional().default(""),
+  sizeBytes: z
+    .number({ error: "File size is required" })
+    .int("File size must be an integer")
+    .min(1, "Attachment file cannot be empty")
+    .max(
+      MAX_OBJECT_ATTACHMENT_BYTES,
+      "Attachment exceeds the 15 MB size limit",
+    ),
+});
+
+export const confirmAttachmentSchema = z.object({
+  sha256: z
+    .string()
+    .trim()
+    .regex(/^[a-fA-F0-9]{64}$/, "Invalid SHA-256 checksum")
+    .optional(),
+});
+
 export type CreateAttachmentInput = z.infer<typeof createAttachmentSchema>;
+export type PresignAttachmentInput = z.infer<typeof presignAttachmentSchema>;
+export type ConfirmAttachmentInput = z.infer<typeof confirmAttachmentSchema>;

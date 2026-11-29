@@ -14,9 +14,13 @@ import {
   Sun,
   Timer,
   X,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { taskService } from "../../features/tasks/services/taskService";
+import type { AutomationTriggeredSseEvent } from "../../features/automations/services/automationService";
+import { getActiveAuthToken } from "../../lib/api";
+import { subscribeToSse } from "../../lib/sseClient";
 import type {
   Category,
   CreateTaskPayload,
@@ -39,6 +43,7 @@ const NAV_ITEMS = [
   { to: "/habits", label: "Habits", icon: Flame, chord: "H" },
   { to: "/focus", label: "Focus", icon: Timer, chord: "F" },
   { to: "/notes", label: "Notes", icon: FileText, chord: "N" },
+  { to: "/automations", label: "Automations", icon: Zap, chord: "A" },
   { to: "/settings", label: "Settings", icon: Settings, chord: "S" },
 ];
 
@@ -58,6 +63,51 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const pendingChordRef = useRef<"g" | null>(null);
   const chordTimerRef = useRef<number | null>(null);
+  const toastRef = useRef(toast);
+  const lastAutomationToastKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
+
+  // Global authenticated SSE subscription (shared with FocusPage & AutomationsPage via sseClient)
+  useEffect(() => {
+    if (!user) return;
+    const apiBase = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+
+    return subscribeToSse({
+      url: `${apiBase}/events/stream`,
+      getToken: getActiveAuthToken,
+      onEvent: ({ event, data }) => {
+        if (event !== "automation.triggered") return;
+        let parsed: AutomationTriggeredSseEvent;
+        try {
+          parsed = JSON.parse(data) as AutomationTriggeredSseEvent;
+        } catch {
+          return;
+        }
+        if (!parsed?.summary) return;
+
+        const dedupeKey = `${parsed.ruleId}:${parsed.emittedAt ?? ""}:${parsed.summary}`;
+        if (lastAutomationToastKeyRef.current === dedupeKey) return;
+        lastAutomationToastKeyRef.current = dedupeKey;
+
+        if (parsed.actionType === "ui.fatigue_nudge") {
+          toastRef.current.warning(parsed.ruleName || "Recovery check-in", {
+            description: parsed.suggestion || parsed.summary,
+          });
+        } else if (parsed.actionType === "habit.auto_checkin") {
+          toastRef.current.success(parsed.ruleName || "Habit auto-checked", {
+            description: parsed.summary,
+          });
+        } else {
+          toastRef.current.info(parsed.ruleName || "Automation triggered", {
+            description: parsed.summary,
+          });
+        }
+      },
+    });
+  }, [user]);
 
   const openQuickTaskModal = useCallback(() => {
     setQuickTaskOpen(true);
@@ -498,7 +548,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 </kbd>
                 <span>
                   {chordPending
-                    ? "Press D, T, H, F, N, or S…"
+                    ? "Press D, T, H, F, N, A, or S…"
                     : "+ key to jump pages"}
                 </span>
               </span>

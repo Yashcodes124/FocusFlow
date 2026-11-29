@@ -6,6 +6,7 @@ import type {
   FocusSseEvent,
   TaskContextSnapshotDTO,
 } from "../../../shared/types/focus.js";
+import { emitDomainEvent } from "../events/domainBus.js";
 import { broadcastToUser } from "../events/sseHub.js";
 import { AppError, Errors } from "../lib/errors.js";
 import {
@@ -201,6 +202,37 @@ function broadcastFocusEvent(
   broadcastToUser(userId, eventType, payload);
 }
 
+function emitFocusDomainEvent(
+  userId: string,
+  type:
+    | "focus.started"
+    | "focus.paused"
+    | "focus.completed"
+    | "focus.abandoned",
+  session: ActiveFocusSessionDTO,
+  extra: Record<string, unknown> = {},
+): void {
+  void emitDomainEvent({
+    userId,
+    type,
+    payload: {
+      sessionId: session.id,
+      taskId: session.taskId,
+      taskTitle: session.task?.title ?? null,
+      sessionType: session.sessionType,
+      state: session.state,
+      plannedDurationSec: session.plannedDurationSec,
+      elapsedSec: session.elapsedSec,
+      ...extra,
+    },
+  }).catch((error) => {
+    console.error(
+      `[FocusFlow DomainBus] Failed to emit ${type}:`,
+      error instanceof Error ? error.message : error,
+    );
+  });
+}
+
 // --- Phase 1B Server-Authoritative Focus State Machine Services ---
 
 export const getActiveFocusSessionService = async (
@@ -250,6 +282,7 @@ export const startServerFocusSessionService = async (
 
   const dto = await hydrateActiveFocusSessionDTO(created, userId, now);
   broadcastFocusEvent(userId, "focus.updated", dto, input.clientId, now);
+  emitFocusDomainEvent(userId, "focus.started", dto);
   return dto;
 };
 
@@ -273,6 +306,9 @@ export const pauseServerFocusSessionService = async (
 
   const dto = await hydrateActiveFocusSessionDTO(result.session, userId, now);
   broadcastFocusEvent(userId, "focus.updated", dto, input.clientId, now);
+  emitFocusDomainEvent(userId, "focus.paused", dto, {
+    interruptionSource: result.interruption?.source ?? null,
+  });
 
   return {
     session: dto,
@@ -322,6 +358,7 @@ export const completeServerFocusSessionService = async (
 
   const dto = await hydrateActiveFocusSessionDTO(result.session, userId, now);
   broadcastFocusEvent(userId, "focus.completed", dto, input.clientId, now);
+  emitFocusDomainEvent(userId, "focus.completed", dto);
 
   return {
     session: dto,
@@ -353,6 +390,9 @@ export const abandonServerFocusSessionService = async (
 
   const dto = await hydrateActiveFocusSessionDTO(result.session, userId, now);
   broadcastFocusEvent(userId, "focus.abandoned", dto, input.clientId, now);
+  emitFocusDomainEvent(userId, "focus.abandoned", dto, {
+    interruptionSource: result.interruption?.source ?? null,
+  });
 
   return {
     session: dto,

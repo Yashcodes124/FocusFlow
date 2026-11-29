@@ -112,23 +112,121 @@ export const taskService = {
     await apiClient.delete(`/tasks/${id}`);
   },
 
-  async uploadAttachment(
+  async uploadAttachmentPresigned(
     taskId: string,
-    payload: { fileName: string; mimeType: string; dataBase64: string },
+    file: File,
+    onProgress?: (percent: number) => void,
   ): Promise<TaskAttachment> {
-    const res = await apiClient.post<{ success: true; data: TaskAttachment }>(
-      `/tasks/${taskId}/attachments`,
-      payload,
-    );
-    return res.data.data;
+    const mimeType = file.type || "application/octet-stream";
+
+    // 1. Request presigned upload URL
+    const presignRes = await apiClient.post<{
+      success: true;
+      data: {
+        attachmentId: string;
+        uploadUrl: string;
+        method: "PUT";
+        headers: Record<string, string>;
+        expiresAt: string;
+      };
+    }>(`/tasks/${taskId}/attachments/presign`, {
+      fileName: file.name,
+      mimeType,
+      sizeBytes: file.size,
+    });
+
+    const { attachmentId, uploadUrl, headers } = presignRes.data.data;
+
+    // 2. Upload file bytes directly via XHR PUT so we can report real progress
+    const sha256 = await new Promise<string | undefined>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploadUrl, true);
+
+      for (const [key, value] of Object.entries(headers ?? {})) {
+        xhr.setRequestHeader(key, value);
+      }
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          const pct = Math.min(
+            99,
+            Math.max(1, Math.round((event.loaded / event.total) * 100)),
+          );
+          onProgress?.(pct);
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(100);
+          try {
+            const parsed = JSON.parse(xhr.responseText) as {
+              data?: { sha256?: string };
+            };
+            resolve(parsed?.data?.sha256);
+          } catch {
+            resolve(undefined);
+          }
+          return;
+        }
+        try {
+          const errJson = JSON.parse(xhr.responseText) as { message?: string };
+          reject(
+            new Error(
+              errJson.message ||
+                `Storage upload failed with HTTP ${xhr.status}`,
+            ),
+          );
+        } catch {
+          reject(new Error(`Storage upload failed with HTTP ${xhr.status}`));
+        }
+      };
+
+      xhr.onerror = () => {
+        reject(new Error("Network error while uploading attachment to storage."));
+      };
+
+      xhr.onabort = () => {
+        reject(new Error("Attachment upload was cancelled."));
+      };
+
+      xhr.send(file);
+    });
+
+    // 3. Confirm upload so attachment becomes READY
+    const confirmRes = await apiClient.post<{
+      success: true;
+      data: TaskAttachment;
+    }>(`/tasks/${taskId}/attachments/${attachmentId}/confirm`, {
+      ...(sha256 ? { sha256 } : {}),
+    });
+
+    return confirmRes.data.data;
   },
 
-  async downloadAttachment(taskId: string, attachmentId: string): Promise<Blob> {
+  async downloadAttachment(
+    taskId: string,
+    attachmentId: string,
+  ): Promise<{ kind: "url"; url: string } | { kind: "blob"; blob: Blob }> {
     const res = await apiClient.get<Blob>(
       `/tasks/${taskId}/attachments/${attachmentId}/download`,
       { responseType: "blob" },
     );
-    return res.data;
+
+    const contentType = String(res.headers["content-type"] ?? "").toLowerCase();
+    if (contentType.includes("application/json")) {
+      const text = await res.data.text();
+      const parsed = JSON.parse(text) as {
+        downloadUrl?: string;
+        data?: { downloadUrl?: string };
+      };
+      const downloadUrl = parsed.downloadUrl ?? parsed.data?.downloadUrl;
+      if (downloadUrl) {
+        return { kind: "url", url: downloadUrl };
+      }
+    }
+
+    return { kind: "blob", blob: res.data };
   },
 
   async deleteAttachment(taskId: string, attachmentId: string): Promise<void> {

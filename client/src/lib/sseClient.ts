@@ -85,11 +85,18 @@ export function parseSseBuffer(buffer: string): {
   return { events, remainder: incompleteTail };
 }
 
-/**
- * Subscribes to an authenticated Server-Sent Events stream using fetch + ReadableStream
- * so Authorization: Bearer <token> is sent via headers (never in query strings).
- */
-export function subscribeToSse({
+interface SharedSseChannel {
+  subscribers: Set<{
+    onEvent: (event: SseParsedEvent) => void;
+    onStatusChange?: (status: SseConnectionStatus) => void;
+  }>;
+  status: SseConnectionStatus;
+  dispose: () => void;
+}
+
+const sharedSseChannels = new Map<string, SharedSseChannel>();
+
+function createDirectSseConnection({
   url,
   getToken,
   onEvent,
@@ -220,5 +227,70 @@ export function subscribeToSse({
       activeController = null;
     }
     onStatusChange?.("disconnected");
+  };
+}
+
+/**
+ * Subscribes to an authenticated Server-Sent Events stream using fetch + ReadableStream
+ * so Authorization: Bearer <token> is sent via headers (never in query strings).
+ * When using the default browser fetch, multiple listeners on the same URL share a single stream.
+ */
+export function subscribeToSse(options: SubscribeToSseOptions): () => void {
+  if (options.fetchImpl) {
+    return createDirectSseConnection(options);
+  }
+
+  let channel = sharedSseChannels.get(options.url);
+  if (!channel) {
+    const subscribers: SharedSseChannel["subscribers"] = new Set();
+    const createdChannel: SharedSseChannel = {
+      subscribers,
+      status: "connecting",
+      dispose: () => undefined,
+    };
+
+    createdChannel.dispose = createDirectSseConnection({
+      url: options.url,
+      getToken: options.getToken,
+      onEvent: (evt) => {
+        for (const sub of subscribers) {
+          try {
+            sub.onEvent(evt);
+          } catch {
+            // Isolate subscriber errors
+          }
+        }
+      },
+      onStatusChange: (status) => {
+        createdChannel.status = status;
+        for (const sub of subscribers) {
+          try {
+            sub.onStatusChange?.(status);
+          } catch {
+            // Isolate subscriber errors
+          }
+        }
+      },
+    });
+
+    sharedSseChannels.set(options.url, createdChannel);
+    channel = createdChannel;
+  }
+
+  const subscriber = {
+    onEvent: options.onEvent,
+    onStatusChange: options.onStatusChange,
+  };
+  channel.subscribers.add(subscriber);
+  options.onStatusChange?.(channel.status);
+
+  return () => {
+    const activeChannel = sharedSseChannels.get(options.url);
+    if (!activeChannel) return;
+    activeChannel.subscribers.delete(subscriber);
+    if (activeChannel.subscribers.size === 0) {
+      sharedSseChannels.delete(options.url);
+      activeChannel.dispose();
+    }
   };
 }

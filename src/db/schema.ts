@@ -56,6 +56,25 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "REMINDER",
   "SYSTEM",
 ]);
+export const automationTriggerTypeEnum = pgEnum("automation_trigger_type", [
+  "focus.started",
+  "focus.paused",
+  "focus.completed",
+  "focus.abandoned",
+  "task.completed",
+  "task.overdue_streak",
+]);
+export const automationActionTypeEnum = pgEnum("automation_action_type", [
+  "habit.auto_checkin",
+  "webhook.dispatch",
+  "task.tag_needs_breakdown",
+  "ui.fatigue_nudge",
+]);
+export const automationRunStatusEnum = pgEnum("automation_run_status", [
+  "SUCCESS",
+  "SKIPPED",
+  "FAILED",
+]);
 
 export const users = pgTable(
   "users",
@@ -241,7 +260,11 @@ export const taskAttachments = pgTable(
     fileName: text("file_name").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
-    dataBase64: text("data_base64").notNull(),
+    dataBase64: text("data_base64"),
+    storageProvider: text("storage_provider").notNull().default("postgres"),
+    objectKey: text("object_key"),
+    sha256: text("sha256"),
+    uploadStatus: text("upload_status").notNull().default("READY"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -487,6 +510,73 @@ export const notifications = pgTable(
   (table) => [index("notifications_user_read_idx").on(table.userId, table.isRead)],
 );
 
+export const automationRules = pgTable(
+  "automation_rules",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    recipeKey: text("recipe_key"),
+    enabled: boolean("enabled").notNull().default(true),
+    triggerType: automationTriggerTypeEnum("trigger_type").notNull(),
+    conditionsJson: jsonb("conditions_json")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    actionType: automationActionTypeEnum("action_type").notNull(),
+    actionConfigJson: jsonb("action_config_json")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("automation_rules_user_trigger_enabled_idx").on(
+      table.userId,
+      table.triggerType,
+      table.enabled,
+    ),
+  ],
+);
+
+export const automationRuns = pgTable(
+  "automation_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => automationRules.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventId: text("event_id").notNull(),
+    triggerType: automationTriggerTypeEnum("trigger_type").notNull(),
+    status: automationRunStatusEnum("status").notNull(),
+    summary: text("summary").notNull(),
+    metadataJson: jsonb("metadata_json").$type<Record<string, unknown> | null>(),
+    executedAt: timestamp("executed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("automation_runs_rule_event_idx").on(
+      table.ruleId,
+      table.eventId,
+    ),
+    index("automation_runs_user_executed_idx").on(
+      table.userId,
+      table.executedAt,
+    ),
+  ],
+);
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   notificationPreferences: one(userNotificationPreferences, {
@@ -505,6 +595,8 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   velocityProfiles: many(userVelocityProfiles),
   notes: many(notes),
   notifications: many(notifications),
+  automationRules: many(automationRules),
+  automationRuns: many(automationRuns),
 }));
 
 export const userNotificationPreferencesRelations = relations(
@@ -651,5 +743,27 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
   habit: one(habits, {
     fields: [notifications.habitId],
     references: [habits.id],
+  }),
+}));
+
+export const automationRulesRelations = relations(
+  automationRules,
+  ({ one, many }) => ({
+    user: one(users, {
+      fields: [automationRules.userId],
+      references: [users.id],
+    }),
+    runs: many(automationRuns),
+  }),
+);
+
+export const automationRunsRelations = relations(automationRuns, ({ one }) => ({
+  rule: one(automationRules, {
+    fields: [automationRuns.ruleId],
+    references: [automationRules.id],
+  }),
+  user: one(users, {
+    fields: [automationRuns.userId],
+    references: [users.id],
   }),
 }));

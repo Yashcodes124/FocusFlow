@@ -11,7 +11,7 @@ import {
   notFoundMiddleware,
 } from "./middlewares/error.middleware.js";
 import userRoutes from "./routes/user.routes.js";
-import taskRoutes from "./routes/task.routes.js";
+import taskRoutes, { localAttachmentRoutes } from "./routes/task.routes.js";
 import habitRoutes from "./routes/habit.routes.js";
 import { categoryRoutes, tagRoutes } from "./routes/taxonomy.routes.js";
 import focusRoutes from "./routes/focus.routes.js";
@@ -25,6 +25,7 @@ import {
   calibrationRoutes,
   capacityRoutes,
 } from "./routes/calibration.routes.js";
+import automationRoutes from "./routes/automation.routes.js";
 
 validateEnvironment();
 
@@ -58,6 +59,9 @@ app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   next();
 });
+
+// Mount signed local storage upload/download before JSON body parser so binary uploads up to 15 MB (including JSON files) stream cleanly
+app.use("/api/attachments", apiRateLimiter, localAttachmentRoutes);
 
 app.use(express.json({ limit: "1mb" }));
 
@@ -97,6 +101,7 @@ app.use("/api/calendar", calendarRoutes);
 app.use("/api/events", eventsRoutes);
 app.use("/api/calibration", calibrationRoutes);
 app.use("/api/capacity", capacityRoutes);
+app.use("/api/automations", automationRoutes);
 
 // 404 for unknown API paths
 app.use("/api", notFoundMiddleware);

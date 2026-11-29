@@ -124,6 +124,20 @@ Required only for `POST /api/ai/decompose-task`. Kept strictly server-side in `s
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | Server | Authenticates server-side `@google/genai` calls for AI task decomposition and Pomodoro effort estimation | Google AI Studio API Keys (or **Settings → Secrets** when running in AI Studio) |
 
+### Optional Object Storage (Cloudflare R2 / AWS S3 or Local Disk Fallback)
+
+Used by `server/src/services/storage/objectStorage.ts` for 15 MB presigned task attachments. Leave `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, and `STORAGE_SECRET_ACCESS_KEY` blank to automatically use the zero-config HMAC-signed Local Disk fallback.
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `STORAGE_PROVIDER` | No | Auto-detected | Optional override (`r2`, `s3`, or `local`) |
+| `STORAGE_BUCKET` | For R2/S3 | — | Target R2 or S3 bucket name |
+| `STORAGE_ENDPOINT` | For R2/custom S3 | — | S3-compatible endpoint (e.g., `https://<accountid>.r2.cloudflarestorage.com`) |
+| `STORAGE_REGION` | No | `auto` | Bucket region (`auto` for Cloudflare R2, or AWS region such as `us-east-1`) |
+| `STORAGE_ACCESS_KEY_ID` | For R2/S3 | — | S3/R2 access key ID |
+| `STORAGE_SECRET_ACCESS_KEY` | For R2/S3 | — | S3/R2 secret access key |
+| `STORAGE_LOCAL_DIR` | No | `./.data/uploads` | Local directory used when falling back to signed Local Disk storage (gitignored under `.data/`) |
+
 ## Available Scripts
 
 ### Root (`package.json`)
@@ -134,7 +148,7 @@ Required only for `POST /api/ai/decompose-task`. Kept strictly server-side in `s
 | `npm run build` | `npm run build --workspace=client && npm run build --workspace=server` | Type-checks and builds both `client/dist` and `server/dist` (cleaning stale server build files first) |
 | `npm start` | `npm run start --workspace=server` | Runs the compiled production server (`node dist/server/src/server.js`) |
 | `npm run lint` | `npm run lint --workspace=client` | Runs ESLint across the React client (`client/`) |
-| `npm test` | `npx --yes tsx --test server/src/tests/logic.test.ts server/src/tests/api.integration.test.ts server/src/tests/aiDecompose.test.ts server/src/tests/aiDecompose.integration.test.ts server/src/tests/attachments.test.ts client/src/utils/focusTimer.test.ts client/src/utils/taskSearch.test.ts client/src/utils/shortcuts.test.ts` | Executes all unit tests and live PostgreSQL API integration tests |
+| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all 87 unit and live PostgreSQL API integration tests (Focus state machine, SSE client, calibration/capacity, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, streaks, notes, and shortcuts) |
 | `npm run db:push` | `npx drizzle-kit push --config=src/db/drizzle.config.ts` | Pushes `src/db/schema.ts` directly to PostgreSQL |
 
 ### Workspace-Specific Scripts

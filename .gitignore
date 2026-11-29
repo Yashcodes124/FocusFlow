@@ -53,6 +53,7 @@ Thumbs.db
 *.sw?
 
 # Local uploads / temporary artifacts (if created at runtime)
+.data/
 uploads/
 server/uploads/
 tmp/

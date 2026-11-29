@@ -35,8 +35,8 @@ import {
   ATTACHMENT_ACCEPT,
   formatBytes,
   MAX_ATTACHMENTS_PER_TASK,
-  readFileAsBase64,
   triggerBlobDownload,
+  triggerUrlDownload,
   validateAttachmentFile,
 } from "../utils/attachments";
 import { Modal } from "./ui/Modal";
@@ -212,6 +212,9 @@ function TaskFormBody({
   const [removingAttachmentId, setRemovingAttachmentId] = useState<
     string | null
   >(null);
+  const [uploadProgressMap, setUploadProgressMap] = useState<
+    Record<string, number>
+  >({});
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const mergedCategories = [
@@ -374,7 +377,7 @@ function TaskFormBody({
 
     if (files.length > remainingSlots) {
       setAttachmentError(
-        `You can attach up to ${MAX_ATTACHMENTS_PER_TASK} small files per task.`,
+        `You can attach up to ${MAX_ATTACHMENTS_PER_TASK} files (max 15 MB each) per task.`,
       );
     }
 
@@ -422,8 +425,15 @@ function TaskFormBody({
     if (!task) return;
     setAttachmentError(null);
     try {
-      const blob = await taskService.downloadAttachment(task.id, attachment.id);
-      triggerBlobDownload(blob, attachment.fileName);
+      const result = await taskService.downloadAttachment(
+        task.id,
+        attachment.id,
+      );
+      if (result.kind === "url") {
+        triggerUrlDownload(result.url, attachment.fileName);
+      } else {
+        triggerBlobDownload(result.blob, attachment.fileName);
+      }
       toast.info("Download started", { description: attachment.fileName });
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not download attachment.");
@@ -490,13 +500,16 @@ function TaskFormBody({
       const targetTaskId = savedTask?.id ?? task?.id;
       if (targetTaskId && pendingAttachments.length > 0) {
         for (const pending of pendingAttachments) {
-          const dataBase64 = await readFileAsBase64(pending.file);
-          await taskService.uploadAttachment(targetTaskId, {
-            fileName: pending.file.name,
-            mimeType: pending.file.type || "application/octet-stream",
-            dataBase64,
-          });
+          setUploadProgressMap((prev) => ({ ...prev, [pending.key]: 1 }));
+          await taskService.uploadAttachmentPresigned(
+            targetTaskId,
+            pending.file,
+            (pct) => {
+              setUploadProgressMap((prev) => ({ ...prev, [pending.key]: pct }));
+            },
+          );
         }
+        setUploadProgressMap({});
         await onAttachmentsChanged?.();
       }
 
@@ -934,19 +947,19 @@ function TaskFormBody({
         </fieldset>
       )}
 
-      {/* Quick lightweight attachments (up to 2 files, <= 512 KB each) */}
+      {/* Direct-to-storage attachments (up to 5 files, <= 15 MB each) */}
       <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
-              Quick attachments{" "}
-              <span className="font-mono text-xs font-normal text-zinc-500 dark:text-zinc-400">
+              Attachments{" "}
+              <span className="font-mono text-xs font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
                 ({totalAttachments}/{MAX_ATTACHMENTS_PER_TASK})
               </span>
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Up to 2 small files (max 512 KB each: PNG, JPG, PDF, TXT, MD, CSV,
-              JSON).
+              Up to 5 files, 15 MB each (PDF, PNG, JPG, DOCX, XLSX, ZIP, TXT,
+              MD, CSV, JSON).
             </p>
           </div>
           <input
@@ -955,7 +968,7 @@ function TaskFormBody({
             accept={ATTACHMENT_ACCEPT}
             multiple={remainingSlots > 1}
             onChange={handleFileSelection}
-            aria-label="Choose quick attachment file"
+            aria-label="Choose attachment file"
             className="sr-only"
           />
           <Button
@@ -985,7 +998,7 @@ function TaskFormBody({
               >
                 <span className="min-w-0 truncate font-medium text-zinc-700 dark:text-zinc-200">
                   {att.fileName}{" "}
-                  <span className="font-mono font-normal text-zinc-400">
+                  <span className="font-mono font-normal tabular-nums text-zinc-400">
                     ({formatBytes(att.sizeBytes)})
                   </span>
                 </span>
@@ -1010,31 +1023,53 @@ function TaskFormBody({
                 </div>
               </li>
             ))}
-            {pendingAttachments.map((pending) => (
-              <li
-                key={pending.key}
-                className="flex items-center justify-between gap-2 rounded-md border border-teal-200 bg-teal-50/50 px-2.5 py-1.5 text-xs dark:border-teal-900/60 dark:bg-teal-950/30"
-              >
-                <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-200">
-                  {pending.file.name}{" "}
-                  <span className="font-mono font-normal text-zinc-500 dark:text-zinc-400">
-                    ({formatBytes(pending.file.size)} · Ready)
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPendingAttachments((prev) =>
-                      prev.filter((item) => item.key !== pending.key),
-                    )
-                  }
-                  aria-label={`Remove ${pending.file.name}`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+            {pendingAttachments.map((pending) => {
+              const pct = uploadProgressMap[pending.key];
+              return (
+                <li
+                  key={pending.key}
+                  className="space-y-1.5 rounded-md border border-teal-200 bg-teal-50/50 px-2.5 py-1.5 text-xs dark:border-teal-900/60 dark:bg-teal-950/30"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-200">
+                      {pending.file.name}{" "}
+                      <span className="font-mono font-normal tabular-nums text-zinc-500 dark:text-zinc-400">
+                        ({formatBytes(pending.file.size)} ·{" "}
+                        {pct !== undefined ? `${pct}%` : "Ready"})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() =>
+                        setPendingAttachments((prev) =>
+                          prev.filter((item) => item.key !== pending.key),
+                        )
+                      }
+                      aria-label={`Remove ${pending.file.name}`}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-zinc-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  {pct !== undefined && (
+                    <div
+                      role="progressbar"
+                      aria-valuenow={pct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`Uploading ${pending.file.name}`}
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-teal-200/70 dark:bg-teal-950"
+                    >
+                      <div
+                        className="h-full bg-teal-700 transition-all duration-150 dark:bg-teal-500"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

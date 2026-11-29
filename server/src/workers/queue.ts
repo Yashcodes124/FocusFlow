@@ -6,10 +6,13 @@ import {
 } from "pg-boss";
 import { recomputeUserVelocityProfile } from "../services/calibration/velocityService.js";
 
+import type { DomainEventEnvelope } from "../../../shared/types/automations.js";
+
 export const QUEUE_NAMES = {
   EMAIL_REMINDER: "reminders.email.send",
   ROLLOVER_AUDIT: "tasks.rollover.audit",
   CALIBRATION_RECOMPUTE: "calibration.user.recompute",
+  AUTOMATION_EVALUATE: "automation.rule.evaluate",
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -196,6 +199,42 @@ registerQueueWorker<CalibrationRecomputeJobPayload>(
       const userId = job.data?.userId;
       if (!userId || typeof userId !== "string") continue;
       await recomputeUserVelocityProfile(userId);
+    }
+  },
+);
+
+export interface RolloverAuditJobPayload {
+  userId?: string;
+  minOverdueDays?: number;
+}
+
+registerQueueWorker<DomainEventEnvelope>(
+  QUEUE_NAMES.AUTOMATION_EVALUATE,
+  async (jobs) => {
+    const { evaluateDomainEvent } = await import(
+      "../services/automations/automationEngine.js"
+    );
+    for (const job of jobs) {
+      const envelope = job.data;
+      if (!envelope || !envelope.userId || !envelope.type || !envelope.eventId) {
+        continue;
+      }
+      await evaluateDomainEvent(envelope);
+    }
+  },
+);
+
+registerQueueWorker<RolloverAuditJobPayload>(
+  QUEUE_NAMES.ROLLOVER_AUDIT,
+  async (jobs) => {
+    const { runRolloverOverdueAudit } = await import(
+      "../services/automations/automationEngine.js"
+    );
+    for (const job of jobs) {
+      await runRolloverOverdueAudit({
+        userId: job.data?.userId,
+        minOverdueDays: job.data?.minOverdueDays ?? 3,
+      });
     }
   },
 );

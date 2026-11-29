@@ -44,8 +44,8 @@ import {
   ATTACHMENT_ACCEPT,
   formatBytes,
   MAX_ATTACHMENTS_PER_TASK,
-  readFileAsBase64,
   triggerBlobDownload,
+  triggerUrlDownload,
   validateAttachmentFile,
 } from "../utils/attachments";
 import {
@@ -159,6 +159,9 @@ export function TasksPage() {
   );
   const [uploadingDetailAttachment, setUploadingDetailAttachment] =
     useState(false);
+  const [detailUploadProgress, setDetailUploadProgress] = useState<
+    number | null
+  >(null);
   const detailFileInputRef = useRef<HTMLInputElement | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [capacityRefreshKey, setCapacityRefreshKey] = useState(0);
@@ -368,13 +371,13 @@ export function TasksPage() {
     }
 
     setUploadingDetailAttachment(true);
+    setDetailUploadProgress(1);
     try {
-      const dataBase64 = await readFileAsBase64(file);
-      const created = await taskService.uploadAttachment(detailTask.id, {
-        fileName: file.name,
-        mimeType: file.type || "application/octet-stream",
-        dataBase64,
-      });
+      const created = await taskService.uploadAttachmentPresigned(
+        detailTask.id,
+        file,
+        (pct) => setDetailUploadProgress(pct),
+      );
       setDetailTask((prev) =>
         prev
           ? { ...prev, attachments: [...(prev.attachments ?? []), created] }
@@ -388,6 +391,7 @@ export function TasksPage() {
       toast.error("Upload failed", { description: msg });
     } finally {
       setUploadingDetailAttachment(false);
+      setDetailUploadProgress(null);
     }
   };
 
@@ -395,11 +399,15 @@ export function TasksPage() {
     if (!detailTask) return;
     setDetailAttachError(null);
     try {
-      const blob = await taskService.downloadAttachment(
+      const result = await taskService.downloadAttachment(
         detailTask.id,
         attachment.id,
       );
-      triggerBlobDownload(blob, attachment.fileName);
+      if (result.kind === "url") {
+        triggerUrlDownload(result.url, attachment.fileName);
+      } else {
+        triggerBlobDownload(result.blob, attachment.fileName);
+      }
       toast.info("Download started", { description: attachment.fileName });
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not download attachment.");
@@ -1245,11 +1253,11 @@ export function TasksPage() {
               </div>
             </dl>
 
-            {/* Quick Attachments in Detail Modal */}
+            {/* Direct-to-Storage Attachments in Detail Modal */}
             <div className="space-y-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  Quick attachments{" "}
+                  Attachments{" "}
                   <span className="font-mono tabular-nums">
                     ({detailTask.attachments?.length ?? 0}/
                     {MAX_ATTACHMENTS_PER_TASK})
@@ -1260,7 +1268,7 @@ export function TasksPage() {
                   type="file"
                   accept={ATTACHMENT_ACCEPT}
                   onChange={handleDetailAttachmentUpload}
-                  aria-label="Upload quick attachment"
+                  aria-label="Upload attachment"
                   className="sr-only"
                 />
                 <Button
@@ -1278,6 +1286,30 @@ export function TasksPage() {
                   Attach file
                 </Button>
               </div>
+
+              {detailUploadProgress !== null && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span>Uploading to storage…</span>
+                    <span className="font-mono tabular-nums">
+                      {detailUploadProgress}%
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-valuenow={detailUploadProgress}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Attachment upload progress"
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+                  >
+                    <div
+                      className="h-full bg-teal-700 transition-all duration-150 dark:bg-teal-500"
+                      style={{ width: `${detailUploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {detailAttachError && (
                 <p
@@ -1297,7 +1329,7 @@ export function TasksPage() {
                     >
                       <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-200">
                         {att.fileName}{" "}
-                        <span className="font-mono font-normal text-zinc-400">
+                        <span className="font-mono font-normal tabular-nums text-zinc-400">
                           ({formatBytes(att.sizeBytes)})
                         </span>
                       </span>
@@ -1324,7 +1356,7 @@ export function TasksPage() {
                 </ul>
               ) : (
                 <p className="text-xs text-zinc-400 dark:text-zinc-500">
-                  No attachments yet. Add up to 2 small files (max 512 KB each).
+                  No attachments yet. Add up to 5 files, 15 MB each.
                 </p>
               )}
             </div>

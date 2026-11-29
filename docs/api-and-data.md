@@ -18,8 +18,11 @@ erDiagram
   users ||--o{ focus_interruptions : logs
   users ||--o{ task_context_snapshots : saves
   users ||--o{ user_velocity_profiles : calibrates
+  users ||--o{ automation_rules : configures
+  users ||--o{ automation_runs : logs
   users ||--o{ notes : writes
   users ||--o{ notifications : receives
+  automation_rules ||--o{ automation_runs : records
 
   categories ||--o{ tasks : "categorizes (SET NULL)"
   categories ||--o{ notes : "categorizes (SET NULL)"
@@ -95,6 +98,10 @@ erDiagram
     text mime_type
     int size_bytes
     text data_base64
+    text storage_provider
+    text object_key
+    text sha256
+    text upload_status
     timestamptz created_at
   }
 
@@ -178,6 +185,32 @@ erDiagram
     boolean is_pinned
   }
 
+  automation_rules {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text recipe_key
+    boolean enabled
+    automation_trigger_type trigger_type
+    jsonb conditions_json
+    automation_action_type action_type
+    jsonb action_config_json
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  automation_runs {
+    uuid id PK
+    uuid rule_id FK
+    uuid user_id FK
+    text event_id
+    automation_trigger_type trigger_type
+    automation_run_status status
+    text summary
+    jsonb metadata_json
+    timestamptz executed_at
+  }
+
   notifications {
     uuid id PK
     uuid user_id FK
@@ -202,15 +235,20 @@ erDiagram
 | `focus_session_state` | `RUNNING`, `PAUSED`, `COMPLETED`, `ABANDONED` |
 | `interruption_source` | `MEETING`, `SLACK_OR_CHAT`, `BLOCKER`, `CONTEXT_SWITCH`, `FATIGUE`, `OTHER` |
 | `notification_type` | `TASK`, `HABIT`, `REMINDER`, `SYSTEM` |
+| `automation_trigger_type` | `focus.started`, `focus.paused`, `focus.completed`, `focus.abandoned`, `task.completed`, `task.overdue_streak` |
+| `automation_action_type` | `habit.auto_checkin`, `webhook.dispatch`, `task.tag_needs_breakdown`, `ui.fatigue_nudge` |
+| `automation_run_status` | `SUCCESS`, `SKIPPED`, `FAILED` |
 
 ### Constraints & Indexes
 
-- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`), including `user_velocity_profiles`. Deleting a `category` cascades its category-scoped `user_velocity_profiles` row while setting `tasks.category_id` and `notes.category_id` to `NULL`. Deleting a `task` cascades to `task_tags`, `task_attachments`, and `task_context_snapshots`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
+- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`), including `user_velocity_profiles`, `automation_rules`, and `automation_runs`. Deleting an `automation_rule` cascades its `automation_runs`. Deleting a `category` cascades its category-scoped `user_velocity_profiles` row while setting `tasks.category_id` and `notes.category_id` to `NULL`. Deleting a `task` cascades to `task_tags`, `task_attachments`, and `task_context_snapshots`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
 - Deleting a `task` or `habit` sets optional foreign keys (`task_id`, `habit_id`) to `NULL` on dependent records (`onDelete: "set null"`).
-- Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, `habit_completions(habit_id, completed_date)`, `user_velocity_profiles(user_id, category_id)` (where `category_id IS NOT NULL`), and `user_velocity_profiles(user_id)` (partial unique index where `category_id IS NULL` for each user's global baseline).
-- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, `task_context_snapshots(task_id, created_at)`, and `user_velocity_profiles(user_id)`.
+- Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, `habit_completions(habit_id, completed_date)`, `user_velocity_profiles(user_id, category_id)` (where `category_id IS NOT NULL`), `user_velocity_profiles(user_id)` (partial unique index where `category_id IS NULL`), and `automation_runs(rule_id, event_id)` (idempotency guard against duplicate rule execution).
+- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, `task_context_snapshots(task_id, created_at)`, `user_velocity_profiles(user_id)`, `automation_rules(user_id, trigger_type, enabled)`, and `automation_runs(user_id, executed_at)`.
 - `task_tags` uses a composite primary key `(task_id, tag_id)`.
-- `task_attachments` enforces application-level caps of **max 2 files per task**, **max 512 KB (`524,288` bytes) per file**, and a strict safe MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`, `text/csv`, `application/json`). Task listing queries hydrate attachment metadata only and omit `data_base64`.
+- `task_attachments` supports two storage modes:
+  - **Object Storage (`local` / `r2` / `s3`)**: Up to **5 files per task**, **15 MB (`15,728,640` bytes) per file**, safe MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`, `text/csv`, `application/json`, `.docx`, `.xlsx`, `.zip`) with blocked dangerous extensions (`.exe`, `.sh`, `.html`, `.svg`, `.js`, etc.). Pending rows (`upload_status = "PENDING"`) are excluded from task listings until confirmed (`upload_status = "READY"`).
+  - **Legacy PostgreSQL Base64 (`storage_provider = "postgres"`)**: Preserved for backward compatibility (max 2 files/task, max 512 KB decoded). Task listing queries hydrate attachment metadata only and omit `data_base64`.
 - Note: The `notifications` table is provisioned in `src/db/schema.ts` for future reminders; no `/api/notifications` route is mounted yet.
 
 ---
@@ -301,9 +339,13 @@ Defined in `server/src/routes/task.routes.ts` and validated by `server/src/valid
 | `PATCH` | `/api/tasks/:id` | Bearer | Body: partial fields from `POST /api/tasks` (transitioning to `COMPLETED` enqueues `calibration:recompute`) | `200` `{ success, message, data: Task }` |
 | `PATCH` | `/api/tasks/:id/toggle` | Bearer | — | `200` `{ success, message, data: Task }` (toggles `COMPLETED` ↔ `TODO`, updates `completedAt`, and enqueues `calibration:recompute` on completion) |
 | `DELETE` | `/api/tasks/:id` | Bearer | — | `200` `{ success, message }` |
-| `POST` | `/api/tasks/:id/attachments` | Bearer | Body: `{ fileName (max 140), mimeType, dataBase64 }` (max 2 files/task, max 512 KB decoded, safe MIME allowlist; validated by `server/src/validators/attachment.validator.ts`) | `201` `{ success, message, data: TaskAttachmentMeta }` |
-| `GET` | `/api/tasks/:id/attachments/:attachmentId/download` | Bearer | — | `200` Binary file stream with `Content-Type`, `Content-Disposition: attachment`, and `X-Content-Type-Options: nosniff` |
-| `DELETE` | `/api/tasks/:id/attachments/:attachmentId` | Bearer | — | `200` `{ success, message }` |
+| `POST` | `/api/tasks/:id/attachments/presign` | Bearer | Body: `{ fileName, mimeType, sizeBytes }` (up to 5 files/task, max 15 MB, safe MIME + extension allowlist) | `201` `{ success, data: { attachmentId, uploadUrl, method: "PUT", headers, expiresAt }, ... }` |
+| `POST` | `/api/tasks/:id/attachments/:attachmentId/confirm` | Bearer | Body (optional): `{ sha256? }` (verifies object exists in storage and marks `uploadStatus = "READY"`) | `200` `{ success, message, data: TaskAttachmentMeta }` |
+| `POST` | `/api/tasks/:id/attachments` *(legacy)* | Bearer | Body: `{ fileName (max 200), mimeType, dataBase64 }` (max 2 files/task, max 512 KB decoded, safe MIME allowlist) | `201` `{ success, message, data: TaskAttachmentMeta }` |
+| `GET` | `/api/tasks/:id/attachments/:attachmentId/download` | Bearer | Query (optional): `redirect=1` | For object storage: `200` `{ success, data: { downloadUrl, expiresAt }, downloadUrl, expiresAt }` (or `302` redirect with `?redirect=1`). For legacy `postgres` blobs: `200` binary stream with `Content-Disposition: attachment` |
+| `DELETE` | `/api/tasks/:id/attachments/:attachmentId` | Bearer | — | `200` `{ success, message }` (deletes object from R2/S3 or Local Disk + removes DB row) |
+| `PUT` | `/api/attachments/local-upload/:token` | Signed HMAC token | Raw binary body (up to 15 MB; mounted before `express.json`) | `200` `{ success, data: { sizeBytes, sha256 } }` (Local Disk driver only) |
+| `GET` | `/api/attachments/local-download/:token` | Signed HMAC token | — | `200` binary stream with `Content-Disposition: attachment` and `Cache-Control: private, no-store` (Local Disk driver only) |
 
 ### Habits (`/api/habits`)
 
@@ -357,7 +399,7 @@ Defined in `server/src/routes/events.routes.ts` and backed by `server/src/events
 
 | Method | Path | Auth | Stream Frames |
 | --- | --- | --- | --- |
-| `GET` | `/api/events/stream` | Bearer header only (rejects `?token=`) | `text/event-stream` emitting `event: connected`, 25s `: ping` keepalives, and per-user `focus.updated`, `focus.completed`, `focus.abandoned` JSON payloads (`FocusSseEvent`) |
+| `GET` | `/api/events/stream` | Bearer header only (rejects `?token=`) | `text/event-stream` emitting `event: connected`, 25s `: ping` keepalives, per-user `focus.updated`, `focus.completed`, `focus.abandoned` (`FocusSseEvent`), and `automation.triggered` notification payloads |
 
 ### Notes (`/api/notes`)
 
@@ -392,3 +434,17 @@ Defined in `server/src/routes/ai.routes.ts`, validated by `server/src/validators
 | Method | Path | Auth | Request Body | Response |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/ai/decompose-task` | Bearer (AI rate limit) | `{ goal (5–300 chars), targetDate? ("YYYY-MM-DD" \| ISO datetime), autoCreate? (boolean, default false) }` | `200` (preview) or `201` (`autoCreate: true`) `{ success, data: { strategySummary, subtasks: [{ title, description, estimatedPomodoros (1–4), calibratedPomodoros, appliedMultiplier, calibrationNote, priority ("low"\|"medium"\|"high"), suggestedCategoryId (uuid\|null), suggestedDueDate ("YYYY-MM-DD") }], workspaceContext: { pendingTaskCount, categoriesCount, tagsCount }, velocitySummary: { globalMultiplier, globalConfidence, globalSampleCount, peakHours, calibratedSubtaskCount }, createdTasks? } }` |
+
+### Automations (`/api/automations`)
+
+Defined in `server/src/routes/automation.routes.ts` and backed by `server/src/services/automations/automationEngine.ts` and `shared/types/automations.ts`.
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/automations/recipes` | Bearer | — | `200` `{ success, data: AutomationRecipeDefinition[] }` (metadata & defaults for `focus_to_habit`, `deep_work_webhook`, `procrastination_breaker`, `fatigue_circuit_breaker`) |
+| `GET` | `/api/automations/rules` | Bearer | — | `200` `{ success, data: AutomationRuleDTO[] }` (ordered by `createdAt desc`) |
+| `POST` | `/api/automations/rules` | Bearer | `{ name, recipeKey?, enabled?, triggerType, conditionsJson?, actionType, actionConfigJson? }` (validates recipe schemas and blocks non-HTTPS / private-network webhook URLs) | `201` `{ success, message, data: AutomationRuleDTO }` |
+| `PATCH` | `/api/automations/rules/:id` | Bearer | `{ name?, enabled?, conditionsJson?, actionConfigJson? }` (verifies ownership & re-validates config) | `200` `{ success, message, data: AutomationRuleDTO }` |
+| `DELETE` | `/api/automations/rules/:id` | Bearer | — | `200` `{ success, message }` (verifies ownership) |
+| `POST` | `/api/automations/rules/:id/test` | Bearer | — | `200` `{ success, data: { ok, statusCode?, latencyMs?, summary?, error? } }` (dispatches signed test ping for webhooks or verifies non-webhook config, and records a test row in `automation_runs`) |
+| `GET` | `/api/automations/runs` | Bearer | — | `200` `{ success, data: Array<AutomationRunDTO & { ruleName }> }` (latest 30 executions ordered by `executedAt desc`) |

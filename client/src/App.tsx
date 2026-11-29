@@ -10,6 +10,7 @@ import { TasksPage } from "./pages/TasksPage";
 import { HabitsPage } from "./pages/HabitsPage";
 import { FocusPage } from "./pages/FocusPage";
 import { NotesPage } from "./pages/NotesPage";
+import { AutomationsPage } from "./pages/AutomationsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
@@ -81,6 +82,14 @@ export function App() {
             element={
               <ProtectedWorkspace>
                 <NotesPage />
+              </ProtectedWorkspace>
+            }
+          />
+          <Route
+            path="/automations"
+            element={
+              <ProtectedWorkspace>
+                <AutomationsPage />
               </ProtectedWorkspace>
             }
           />

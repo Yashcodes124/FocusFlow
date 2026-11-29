@@ -40,6 +40,8 @@ Set the following environment variables in your hosting provider's secret manage
 | `DIRECT_URL` | Recommended for Supabase | Direct port-5432 PostgreSQL URL used when running `npm run db:push` |
 | `SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD` | Alternative to `DATABASE_URL` | Used automatically when deploying against Cloud SQL Unix sockets or discrete credentials |
 | `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_*` | Optional | Only required if enabling Google Sign-In. Note that `VITE_*` variables must be present at **build time** (`npm run build`) because Vite inlines them into `client/dist`. |
+| `GEMINI_API_KEY` | Optional | Enables server-side AI Task Decomposer (`POST /api/ai/decompose-task`). |
+| `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_ENDPOINT`, `STORAGE_REGION` | Recommended in multi-instance/ephemeral deploys | Enables direct-to-bucket Cloudflare R2 or AWS S3 presigned 15 MB attachments (configure bucket CORS for `PUT` from your app origin). When unset, falls back to signed Local Disk storage (`STORAGE_LOCAL_DIR`, default `./.data/uploads`). |
 
 ## Deploying to Node.js PaaS (Render, Railway, Fly.io, Cloud Run)
 

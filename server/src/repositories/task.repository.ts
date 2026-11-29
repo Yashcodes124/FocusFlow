@@ -31,13 +31,17 @@ export interface TaskAttachmentMeta {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
+  storageProvider: string;
+  uploadStatus: string;
+  sha256: string | null;
   createdAt: Date;
 }
 
 export interface TaskAttachmentRecord extends TaskAttachmentMeta {
   taskId: string;
   userId: string;
-  dataBase64: string;
+  dataBase64: string | null;
+  objectKey: string | null;
 }
 
 export interface HydratedTask extends TaskRow {
@@ -146,10 +150,18 @@ async function hydrateTasks(
         fileName: taskAttachments.fileName,
         mimeType: taskAttachments.mimeType,
         sizeBytes: taskAttachments.sizeBytes,
+        storageProvider: taskAttachments.storageProvider,
+        uploadStatus: taskAttachments.uploadStatus,
+        sha256: taskAttachments.sha256,
         createdAt: taskAttachments.createdAt,
       })
       .from(taskAttachments)
-      .where(inArray(taskAttachments.taskId, taskIds))
+      .where(
+        and(
+          inArray(taskAttachments.taskId, taskIds),
+          eq(taskAttachments.uploadStatus, "READY"),
+        ),
+      )
       .orderBy(asc(taskAttachments.createdAt)),
   ]);
 
@@ -173,6 +185,9 @@ async function hydrateTasks(
       fileName: row.fileName,
       mimeType: row.mimeType,
       sizeBytes: row.sizeBytes,
+      storageProvider: row.storageProvider,
+      uploadStatus: row.uploadStatus,
+      sha256: row.sha256,
       createdAt: row.createdAt,
     });
     attachmentsByTask.set(row.taskId, list);
@@ -424,7 +439,11 @@ export const countAttachmentsByTask = async (
     .select({ count: sql<number>`count(*)::int` })
     .from(taskAttachments)
     .where(
-      and(eq(taskAttachments.taskId, taskId), eq(taskAttachments.userId, userId)),
+      and(
+        eq(taskAttachments.taskId, taskId),
+        eq(taskAttachments.userId, userId),
+        eq(taskAttachments.uploadStatus, "READY"),
+      ),
     );
   return rows[0]?.count ?? 0;
 };
@@ -439,15 +458,92 @@ export const createTaskAttachment = async (data: {
 }): Promise<TaskAttachmentMeta> => {
   const inserted = await db
     .insert(taskAttachments)
-    .values(data)
+    .values({
+      ...data,
+      storageProvider: "postgres",
+      uploadStatus: "READY",
+    })
     .returning({
       id: taskAttachments.id,
       fileName: taskAttachments.fileName,
       mimeType: taskAttachments.mimeType,
       sizeBytes: taskAttachments.sizeBytes,
+      storageProvider: taskAttachments.storageProvider,
+      uploadStatus: taskAttachments.uploadStatus,
+      sha256: taskAttachments.sha256,
       createdAt: taskAttachments.createdAt,
     });
   return inserted[0]!;
+};
+
+export const createPendingObjectAttachment = async (data: {
+  taskId: string;
+  userId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageProvider: string;
+  objectKey: string;
+}): Promise<TaskAttachmentMeta> => {
+  const inserted = await db
+    .insert(taskAttachments)
+    .values({
+      taskId: data.taskId,
+      userId: data.userId,
+      fileName: data.fileName,
+      mimeType: data.mimeType,
+      sizeBytes: data.sizeBytes,
+      dataBase64: null,
+      storageProvider: data.storageProvider,
+      objectKey: data.objectKey,
+      uploadStatus: "PENDING",
+    })
+    .returning({
+      id: taskAttachments.id,
+      fileName: taskAttachments.fileName,
+      mimeType: taskAttachments.mimeType,
+      sizeBytes: taskAttachments.sizeBytes,
+      storageProvider: taskAttachments.storageProvider,
+      uploadStatus: taskAttachments.uploadStatus,
+      sha256: taskAttachments.sha256,
+      createdAt: taskAttachments.createdAt,
+    });
+  return inserted[0]!;
+};
+
+export const markTaskAttachmentReady = async (
+  taskId: string,
+  attachmentId: string,
+  userId: string,
+  updates: { sizeBytes?: number; sha256?: string | null },
+): Promise<TaskAttachmentMeta | null> => {
+  const updated = await db
+    .update(taskAttachments)
+    .set({
+      uploadStatus: "READY",
+      ...(updates.sizeBytes !== undefined
+        ? { sizeBytes: updates.sizeBytes }
+        : {}),
+      ...(updates.sha256 !== undefined ? { sha256: updates.sha256 } : {}),
+    })
+    .where(
+      and(
+        eq(taskAttachments.id, attachmentId),
+        eq(taskAttachments.taskId, taskId),
+        eq(taskAttachments.userId, userId),
+      ),
+    )
+    .returning({
+      id: taskAttachments.id,
+      fileName: taskAttachments.fileName,
+      mimeType: taskAttachments.mimeType,
+      sizeBytes: taskAttachments.sizeBytes,
+      storageProvider: taskAttachments.storageProvider,
+      uploadStatus: taskAttachments.uploadStatus,
+      sha256: taskAttachments.sha256,
+      createdAt: taskAttachments.createdAt,
+    });
+  return updated[0] ?? null;
 };
 
 export const findTaskAttachmentByIdAndUser = async (

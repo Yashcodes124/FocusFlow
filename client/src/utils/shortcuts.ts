@@ -4,6 +4,7 @@ export type WorkspaceRoute =
   | "/habits"
   | "/focus"
   | "/notes"
+  | "/automations"
   | "/settings";
 
 export type ShortcutAction =
@@ -78,6 +79,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: ["G", "H"], description: "Go to Habits" },
       { keys: ["G", "F"], description: "Go to Focus Timer" },
       { keys: ["G", "N"], description: "Go to Notes" },
+      { keys: ["G", "A"], description: "Go to Automations" },
       { keys: ["G", "S"], description: "Go to Settings" },
     ],
   },
@@ -89,6 +91,7 @@ const CHORD_ROUTES: Record<string, WorkspaceRoute> = {
   h: "/habits",
   f: "/focus",
   n: "/notes",
+  a: "/automations",
   s: "/settings",
 };
 
