@@ -13,6 +13,7 @@ import { SchedulePage } from "./pages/SchedulePage";
 import { NotesPage } from "./pages/NotesPage";
 import { AutomationsPage } from "./pages/AutomationsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { CompanionPage } from "./pages/CompanionPage";
 
 function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
   return (
@@ -45,6 +46,7 @@ export function App() {
               </PublicOnlyRoute>
             }
           />
+          <Route path="/companion/:token" element={<CompanionPage />} />
 
           <Route
             path="/dashboard"

@@ -57,10 +57,18 @@ export const noteService = {
   async extractTasks(
     id: string,
     payload?: { selectedTitles?: string[]; categoryId?: string | null },
-  ): Promise<{ createdTasks: Task[]; extractedCount: number }> {
+  ): Promise<{
+    createdTasks: Task[];
+    extractedCount: number;
+    updatedContent?: string;
+  }> {
     const res = await apiClient.post<{
       success: true;
-      data: { createdTasks: Task[]; extractedCount: number };
+      data: {
+        createdTasks: Task[];
+        extractedCount: number;
+        updatedContent?: string;
+      };
     }>(`/notes/${id}/extract-tasks`, payload ?? {});
     return res.data.data;
   },

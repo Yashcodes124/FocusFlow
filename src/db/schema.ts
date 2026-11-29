@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   doublePrecision,
   index,
@@ -228,6 +229,12 @@ export const tasks = pgTable(
     estimatedMinutes: integer("estimated_minutes"),
     estimatedPomodoros: integer("estimated_pomodoros"),
     isImportant: boolean("is_important").notNull().default(false),
+    sourceNoteId: uuid("source_note_id").references((): AnyPgColumn => notes.id, {
+      onDelete: "set null",
+    }),
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
+    externalUrl: text("external_url"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -240,6 +247,12 @@ export const tasks = pgTable(
     index("tasks_user_due_date_idx").on(table.userId, table.dueDate),
     index("tasks_user_priority_idx").on(table.userId, table.priority),
     index("tasks_user_category_idx").on(table.userId, table.categoryId),
+    index("tasks_user_source_note_idx").on(table.userId, table.sourceNoteId),
+    uniqueIndex("tasks_user_external_source_id_idx").on(
+      table.userId,
+      table.externalSource,
+      table.externalId,
+    ),
     index("tasks_reminder_pending_idx").on(
       table.reminderAt,
       table.reminderSentAt,
@@ -692,6 +705,33 @@ export const timeBlocks = pgTable(
   ],
 );
 
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    keyPrefix: text("key_prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    scopes: jsonb("scopes")
+      .$type<string[]>()
+      .notNull()
+      .default(["ingest:write", "mcp:read", "mcp:write"]),
+    webhookSecret: text("webhook_secret"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("api_keys_key_hash_idx").on(table.keyHash),
+    index("api_keys_user_revoked_idx").on(table.userId, table.revokedAt),
+  ],
+);
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   notificationPreferences: one(userNotificationPreferences, {
@@ -715,6 +755,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   calendarConnections: many(calendarConnections),
   calendarEvents: many(calendarEvents),
   timeBlocks: many(timeBlocks),
+  apiKeys: many(apiKeys),
 }));
 
 export const userNotificationPreferencesRelations = relations(
@@ -758,6 +799,10 @@ export const tasksRelations = relations(tasks, ({ one, many }) => ({
   category: one(categories, {
     fields: [tasks.categoryId],
     references: [categories.id],
+  }),
+  sourceNote: one(notes, {
+    fields: [tasks.sourceNoteId],
+    references: [notes.id],
   }),
   taskTags: many(taskTags),
   attachments: many(taskAttachments),
@@ -848,12 +893,13 @@ export const taskContextSnapshotsRelations = relations(
   }),
 );
 
-export const notesRelations = relations(notes, ({ one }) => ({
+export const notesRelations = relations(notes, ({ one, many }) => ({
   user: one(users, { fields: [notes.userId], references: [users.id] }),
   category: one(categories, {
     fields: [notes.categoryId],
     references: [categories.id],
   }),
+  linkedTasks: many(tasks),
 }));
 
 export const notificationsRelations = relations(notifications, ({ one }) => ({
@@ -912,5 +958,12 @@ export const timeBlocksRelations = relations(timeBlocks, ({ one }) => ({
   task: one(tasks, {
     fields: [timeBlocks.taskId],
     references: [tasks.id],
+  }),
+}));
+
+export const apiKeysRelations = relations(apiKeys, ({ one }) => ({
+  user: one(users, {
+    fields: [apiKeys.userId],
+    references: [users.id],
   }),
 }));

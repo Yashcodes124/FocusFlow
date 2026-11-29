@@ -10,14 +10,18 @@ import {
   Check,
   Download,
   ExternalLink,
+  FileText,
+  GitBranch,
   Loader2,
   Mail,
   Paperclip,
   Pencil,
   Plus,
   Search,
+  Smartphone,
   Sparkles,
   Star,
+  Terminal,
   Timer,
   Trash2,
   X,
@@ -105,6 +109,18 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
   IN_PROGRESS: "In progress",
   COMPLETED: "Completed",
 };
+
+function getSafeExternalUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export function TasksPage() {
   const navigate = useNavigate();
@@ -1051,6 +1067,97 @@ export function TasksPage() {
                           </span>
                         </>
                       )}
+                      {(() => {
+                        const src = task.externalSource?.toLowerCase();
+                        const safeHref = getSafeExternalUrl(task.externalUrl);
+                        if (src === "github") {
+                          return (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              {safeHref ? (
+                                <a
+                                  href={safeHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  data-testid="task-source-github"
+                                  className="inline-flex items-center gap-1 font-medium text-zinc-700 underline-offset-2 hover:text-teal-700 hover:underline dark:text-zinc-300 dark:hover:text-teal-400"
+                                >
+                                  <GitBranch className="h-3 w-3" aria-hidden="true" />
+                                  GitHub
+                                  <ExternalLink className="h-2.5 w-2.5 opacity-75" aria-hidden="true" />
+                                </a>
+                              ) : (
+                                <span
+                                  data-testid="task-source-github"
+                                  className="inline-flex items-center gap-1 font-medium text-zinc-700 dark:text-zinc-300"
+                                >
+                                  <GitBranch className="h-3 w-3" aria-hidden="true" />
+                                  GitHub
+                                </span>
+                              )}
+                            </>
+                          );
+                        }
+                        if (src === "email") {
+                          return (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                data-testid="task-source-email"
+                                className="inline-flex items-center gap-1 font-medium text-indigo-700 dark:text-indigo-300"
+                              >
+                                <Mail className="h-3 w-3" aria-hidden="true" />
+                                Email
+                              </span>
+                            </>
+                          );
+                        }
+                        if (src === "mcp") {
+                          return (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                data-testid="task-source-mcp"
+                                className="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-300"
+                              >
+                                <Terminal className="h-3 w-3" aria-hidden="true" />
+                                MCP
+                              </span>
+                            </>
+                          );
+                        }
+                        if (src === "companion") {
+                          return (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                data-testid="task-source-companion"
+                                className="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-300"
+                              >
+                                <Smartphone className="h-3 w-3" aria-hidden="true" />
+                                Companion
+                              </span>
+                            </>
+                          );
+                        }
+                        if (task.sourceNoteId) {
+                          return (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <button
+                                type="button"
+                                onClick={() => navigate("/notes")}
+                                data-testid="task-source-note"
+                                className="inline-flex cursor-pointer items-center gap-1 font-medium text-teal-700 hover:underline dark:text-teal-400"
+                              >
+                                <FileText className="h-3 w-3" aria-hidden="true" />
+                                From Note
+                              </button>
+                            </>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
                   </div>
                 </div>

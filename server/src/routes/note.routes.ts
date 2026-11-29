@@ -17,6 +17,7 @@ router.get("/", listNotesController);
 router.post("/", createNoteController);
 router.get("/:id", getNoteByIdController);
 router.patch("/:id", updateNoteController);
+router.put("/:id", updateNoteController);
 router.delete("/:id", deleteNoteController);
 router.post("/:id/extract-tasks", extractTasksFromNoteController);
 

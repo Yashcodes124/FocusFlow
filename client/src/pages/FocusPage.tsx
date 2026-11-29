@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Pause,
   Play,
+  QrCode,
   RotateCcw,
   Sparkles,
   Square,
@@ -60,6 +61,7 @@ import {
   type PauseContextSubmission,
 } from "../features/focus/components/PauseContextModal";
 import { ResumeContextBanner } from "../features/focus/components/ResumeContextBanner";
+import { CompanionQrModal } from "../features/focus/components/CompanionQrModal";
 import { useToast } from "../context/toastContextValue";
 import {
   AnimatedNumber,
@@ -196,9 +198,10 @@ export function FocusPage() {
   const [pauseModalIntent, setPauseModalIntent] =
     useState<PauseContextIntent>("pause");
 
-  // AI Session Sprint Breakdown & 3D Sanctuary state
+  // AI Session Sprint Breakdown, 3D Sanctuary & Phone Companion state
   const [aiBreakdownOpen, setAiBreakdownOpen] = useState(false);
   const [sanctuaryOpen, setSanctuaryOpen] = useState(false);
+  const [companionQrOpen, setCompanionQrOpen] = useState(false);
   const [focusPlan, setFocusPlan] =
     useState<AiUniversalBreakdownResponse | null>(null);
   const [completedSprintIndexes, setCompletedSprintIndexes] = useState<number[]>(
@@ -855,6 +858,15 @@ export function FocusPage() {
             <Button
               variant="secondary"
               size="sm"
+              onClick={() => setCompanionQrOpen(true)}
+              data-testid="open-companion-qr-btn"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              Mirror to Phone
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setSanctuaryOpen(true)}
               data-testid="open-3d-sanctuary-btn"
             >
@@ -1426,6 +1438,12 @@ export function FocusPage() {
             description: `${plan.steps.length} mini-sprints loaded for this block.`,
           });
         }}
+      />
+
+      {/* Mobile QR Focus Companion Modal */}
+      <CompanionQrModal
+        open={companionQrOpen}
+        onClose={() => setCompanionQrOpen(false)}
       />
 
       {/* Full-bleed 3D Ambient Focus Sanctuary */}

@@ -25,8 +25,10 @@ erDiagram
   users ||--o{ time_blocks : schedules
   users ||--o{ notes : writes
   users ||--o{ notifications : receives
+  users ||--o{ api_keys : manages
   automation_rules ||--o{ automation_runs : records
   tasks ||--o{ time_blocks : "scheduled in (CASCADE)"
+  notes ||--o{ tasks : "syncs (SET NULL)"
 
   categories ||--o{ tasks : "categorizes (SET NULL)"
   categories ||--o{ notes : "categorizes (SET NULL)"
@@ -75,6 +77,10 @@ erDiagram
     int estimated_minutes
     int estimated_pomodoros
     boolean is_important
+    uuid source_note_id FK
+    text external_source
+    text external_id
+    text external_url
   }
 
   categories {
@@ -540,3 +546,44 @@ Defined in `server/src/routes/rituals.routes.ts`.
 | `GET` | `/api/rituals/morning` | Bearer | — | `200` `{ success, data: { date, timezone, overdueTasks, todayCapacity, todayEvents, proposedBlocks, unscheduledTasks } }` |
 | `POST` | `/api/rituals/morning/triage` | Bearer | `{ decisions: [{ taskId: uuid, action: "today" \| "tomorrow" \| "archive" }] }` | `200` `{ success, data: { updatedCount, todayCapacity, proposedBlocks, unscheduledTasks } }` (atomically updates overdue tasks & recalculates capacity + ghost plan) |
 | `GET` | `/api/rituals/evening` | Bearer | — | `200` `{ success, data: { date, timezone, plannedPomodoros, actualPomodoros, completedFocusMinutes, completedTasksCount, completedTasks, habitsCompletedToday, habitsTotal, activeStreaks, interruptionBreakdown, totalInterruptions, markdownSummary } }` |
+
+### Scoped API Keys (`/api/api-keys`)
+
+Defined in `server/src/routes/apiKeys.routes.ts` and persisted in `api_keys` (storing only SHA-256 hashes of `ff_live_...` keys).
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/api-keys` | Bearer | — | `200` `{ success, data: ApiKeySummary[] }` (`id`, `name`, `keyPrefix`, `scopes`, `hasWebhookSecret`, `lastUsedAt`, `createdAt`; never exposes `keyHash` or `webhookSecret`) |
+| `POST` | `/api/api-keys` | Bearer | `{ name (1–80 chars), scopes? ("ingest:write"\|"mcp:read"\|"mcp:write"), generateWebhookSecret? (default true) }` | `201` `{ success, message, data: ApiKeySummary & { rawKey, webhookSecret } }` (`rawKey` and `webhookSecret` shown once) |
+| `DELETE` | `/api/api-keys/:id` | Bearer | — | `200` `{ success, message, data: { id, revoked: true } }` (soft-revokes key owned by user) |
+
+### Omnichannel Ingestion Webhooks (`/api/ingest`)
+
+Defined in `server/src/routes/ingest.routes.ts`. Duplicate deliveries are deduplicated via PostgreSQL unique index `(user_id, external_source, external_id)`.
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/ingest/github/:keyPrefix` | `X-Hub-Signature-256` (HMAC-SHA256 with `webhookSecret`) or `X-API-Key` | GitHub `ping`, `issues` (`opened`/`assigned`/`reopened`/`closed`), or `pull_request` (`review_requested`/`opened`/`reopened`/`closed`) payload | `201` created or `200` updated/deduplicated/completed `{ success, data: { task, deduplicated?, completed? } }` |
+| `POST` | `/api/ingest/email` | Scoped API Key (`ingest:write`) | `{ from, subject, textBody?, htmlBody?, messageId?, priority? }` (parses `[HIGH]` / `!urgent` / `[LOW]` subject tokens & strips HTML) | `201` created or `200` deduplicated `{ success, data: { task, deduplicated } }` |
+
+### Native Model Context Protocol Server (`/api/mcp`)
+
+Defined in `server/src/routes/mcp.routes.ts` and `server/src/mcp/focusflowMcp.ts`. Stateless Streamable HTTP JSON-RPC endpoint for IDE & AI agent clients (Cursor, Claude Code, Gemini CLI).
+
+| Method | Path | Auth | Registered MCP Tools |
+| --- | --- | --- | --- |
+| `POST` / `GET` / `DELETE` | `/api/mcp` | Bearer JWT or Scoped API Key (`Authorization: Bearer ff_live_...` / `X-API-Key` with `mcp:read` / `mcp:write`) | `get_today_capacity`, `list_tasks`, `create_task`, `start_focus_session`, `log_interruption_or_pause`, `save_context_snapshot`, `mcp:health` (returns service status, active session count & handler latency) |
+
+### Mobile QR Focus Companion (`/api/companion`)
+
+Defined in `server/src/routes/companion.routes.ts`. Scoped companion tokens (`typ: "focus_companion"`, 2-hour TTL, HMAC-SHA256 signed with a domain-separated key) are accepted exclusively via the `X-Companion-Token` header and never grant general workspace API access.
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/companion/session-qr` | Bearer JWT | — | `200` `{ success, data: { companionUrl, qrDataUrl (PNG data URL), expiresAt } }` |
+| `GET` | `/api/companion/state` | `X-Companion-Token` | — | `200` `{ success, data: { activeSession, todayCapacity: { utilizationPct, completedTodayMinutes, dailyBudgetMinutes }, openTodayTasks } }` |
+| `GET` | `/api/companion/stream` | `X-Companion-Token` | — | `text/event-stream` emitting `connected`, `focus.updated`, `focus.completed`, `focus.abandoned` |
+| `POST` | `/api/companion/focus/pause` | `X-Companion-Token` | `{ source?, note?, interruption?, contextSnapshot? }` | `200` `{ success, data: { session, interruption, contextSnapshot } }` |
+| `POST` | `/api/companion/focus/resume` | `X-Companion-Token` | — | `200` `{ success, data: { session } }` |
+| `POST` | `/api/companion/focus/complete` | `X-Companion-Token` | `{ notes?, contextSnapshot? }` | `200` `{ success, data: { session, contextSnapshot } }` |
+| `POST` | `/api/companion/quick-capture` | `X-Companion-Token` | `{ title (1–140 chars), priority? ("LOW"\|"MEDIUM"\|"HIGH") }` | `201` `{ success, data: { id, title, priority, status, dueDate } }` |

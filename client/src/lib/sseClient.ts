@@ -15,6 +15,8 @@ export interface SubscribeToSseOptions {
   onEvent: (event: SseParsedEvent) => void;
   onStatusChange?: (status: SseConnectionStatus) => void;
   fetchImpl?: typeof fetch;
+  authHeaderName?: string;
+  authScheme?: string | null;
 }
 
 const MAX_BACKOFF_MS = 15_000;
@@ -102,6 +104,8 @@ function createDirectSseConnection({
   onEvent,
   onStatusChange,
   fetchImpl = globalThis.fetch.bind(globalThis),
+  authHeaderName = "Authorization",
+  authScheme = "Bearer",
 }: SubscribeToSseOptions): () => void {
   let disposed = false;
   let attempt = 0;
@@ -145,12 +149,14 @@ function createDirectSseConnection({
     emitStatus(attempt === 0 ? "connecting" : "reconnecting");
 
     try {
+      const headers: Record<string, string> = {
+        Accept: "text/event-stream",
+      };
+      headers[authHeaderName] = authScheme ? `${authScheme} ${token}` : token;
+
       const response = await fetchImpl(url, {
         method: "GET",
-        headers: {
-          Accept: "text/event-stream",
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         cache: "no-store",
         signal: controller.signal,
       });
@@ -240,7 +246,8 @@ export function subscribeToSse(options: SubscribeToSseOptions): () => void {
     return createDirectSseConnection(options);
   }
 
-  let channel = sharedSseChannels.get(options.url);
+  const channelKey = `${options.url}::${options.authHeaderName ?? "Authorization"}`;
+  let channel = sharedSseChannels.get(channelKey);
   if (!channel) {
     const subscribers: SharedSseChannel["subscribers"] = new Set();
     const createdChannel: SharedSseChannel = {
@@ -252,6 +259,8 @@ export function subscribeToSse(options: SubscribeToSseOptions): () => void {
     createdChannel.dispose = createDirectSseConnection({
       url: options.url,
       getToken: options.getToken,
+      authHeaderName: options.authHeaderName,
+      authScheme: options.authScheme,
       onEvent: (evt) => {
         for (const sub of subscribers) {
           try {
@@ -273,7 +282,7 @@ export function subscribeToSse(options: SubscribeToSseOptions): () => void {
       },
     });
 
-    sharedSseChannels.set(options.url, createdChannel);
+    sharedSseChannels.set(channelKey, createdChannel);
     channel = createdChannel;
   }
 
@@ -285,11 +294,11 @@ export function subscribeToSse(options: SubscribeToSseOptions): () => void {
   options.onStatusChange?.(channel.status);
 
   return () => {
-    const activeChannel = sharedSseChannels.get(options.url);
+    const activeChannel = sharedSseChannels.get(channelKey);
     if (!activeChannel) return;
     activeChannel.subscribers.delete(subscriber);
     if (activeChannel.subscribers.size === 0) {
-      sharedSseChannels.delete(options.url);
+      sharedSseChannels.delete(channelKey);
       activeChannel.dispose();
     }
   };

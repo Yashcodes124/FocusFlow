@@ -7,10 +7,10 @@ FocusFlow is a full-stack TypeScript productivity workspace organized as an npm 
 | Layer | Technologies | Key Files |
 | --- | --- | --- |
 | Frontend | React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`), React Hook Form, Zod 4, Axios, Lucide icons | `client/src/App.tsx`, `client/vite.config.ts`, `client/src/lib/api.ts` |
-| Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss`, `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts`, `server/src/services/storage/objectStorage.ts` |
+| Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss`, `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`, `@modelcontextprotocol/sdk`, `qrcode` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts`, `server/src/mcp/focusflowMcp.ts`, `server/src/services/storage/objectStorage.ts` |
 | Optional OAuth | Firebase Auth client SDK (`firebase/auth`) + `firebase-admin` server ID token verification (dynamically enabled only when configured) | `client/src/lib/firebase.ts`, `server/src/lib/firebase-admin.ts` |
 | Database | PostgreSQL via `pg.Pool` and Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`) | `src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts` |
-| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `server/src/services/scheduler/slotPacker.test.ts`, `server/src/routes/phase3.routes.test.ts`, `server/src/routes/phase4.routes.test.ts`, `client/src/**/*.vitest.test.ts` |
+| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `server/src/services/scheduler/slotPacker.test.ts`, `server/src/routes/phase3.routes.test.ts`, `server/src/routes/phase4.routes.test.ts`, `server/src/routes/phase5a.routes.test.ts`, `server/src/routes/phase5b.routes.test.ts`, `client/src/**/*.vitest.test.ts` |
 
 ## System Architecture Diagram
 
@@ -51,33 +51,35 @@ flowchart LR
 │       │   ├── automations/    # automationService.ts (recipes, rules, test pings, runs, IF/THEN formatter)
 │       │   ├── calibration/    # calibrationService.ts, DailyCapacityBar (with Auto-Defer modal)
 │       │   ├── dashboard/
-│       │   ├── focus/          # focusService.ts, PauseContextModal, ResumeContextBanner
+│       │   ├── focus/          # focusService.ts, PauseContextModal, ResumeContextBanner, CompanionQrModal
 │       │   ├── habits/
+│       │   ├── integrations/   # integrationsService.ts, IntegrationsPanel (API Keys, MCP JSON, GitHub/Email setup)
 │       │   ├── notes/
 │       │   ├── schedule/       # scheduleService.ts, MorningStartupModal, EveningShutdownModal
 │       │   └── tasks/
-│       ├── pages/              # Route views (Auth, Dashboard, Tasks, Habits, Focus, Schedule, Notes, Automations, Settings)
+│       ├── pages/              # Route views (Auth, Dashboard, Tasks, Habits, Focus, Schedule, Notes, Automations, Settings, Companion)
 │       └── utils/              # Date formatting, Focus Timer helpers, task search, shortcuts, 15 MB attachment utils
 ├── server/                     # Express 5 + TypeScript API workspace
 │   ├── tsconfig.json           # Compiles server/src and ../src/db into server/dist
 │   └── src/
 │       ├── server.ts           # HTTP listener on 0.0.0.0:$PORT (default 3000) + pg-boss lifecycle hooks
-│       ├── app.ts              # Express app, CORS, security headers, local signed upload mount, API mounts (/api/*), SPA serving
+│       ├── app.ts              # Express app, CORS, rawBody capture for HMAC webhooks, API mounts (/api/*), SPA serving
 │       ├── events/             # Per-user in-memory SSE hub (sseHub.ts) & typed Domain Event Bus (domainEventBus.ts)
 │       ├── integrations/       # External API clients (googleCalendar/googleCalendarService.ts w/ AES-256-GCM token crypto)
+│       ├── mcp/                # Native Streamable HTTP Model Context Protocol server (focusflowMcp.ts)
 │       ├── workers/            # Durable PostgreSQL background job queue via pg-boss (queue.ts)
 │       ├── lib/                # Env validation, AppError factories, optional Firebase Admin
-│       ├── middlewares/        # Auth (JWT + optional Firebase), rate limiting, error handling
-│       ├── routes/             # Express routers mounted under /api/* (including /api/events, /api/calibration, /api/capacity, /api/automations, /api/attachments, /api/calendar, /api/schedule, /api/rituals)
+│       ├── middlewares/        # Auth (JWT + optional Firebase), scoped API key auth (apiKeyAuth.middleware.ts), rate limiting, error handling
+│       ├── routes/             # Express routers mounted under /api/* (including /api/api-keys, /api/ingest, /api/mcp, /api/companion)
 │       ├── controllers/        # HTTP request parsing & JSON response envelopes
 │       ├── validators/         # Zod request body & query schemas
-│       ├── services/           # Business rules, focus state machine, calibration, capacity, scheduler/slotPacker, automations engine, S3/R2/local object storage, AI decomposer
+│       ├── services/           # Business rules, focus state machine, calibration, capacity, scheduler/slotPacker, notes/noteTaskSync, automations engine, S3/R2/local object storage, AI decomposer
 │       ├── repositories/       # Drizzle ORM PostgreSQL queries
 │       ├── utils/              # JWT signing/verification, streak engine, note task extractor
 │       └── tests/              # Pure logic unit tests & live PostgreSQL integration tests (node:test + Vitest)
 ├── src/
 │   └── db/                     # Shared Drizzle PostgreSQL layer
-│       ├── schema.ts           # 19 PostgreSQL tables, enums, indexes, and Drizzle relations
+│       ├── schema.ts           # 20 PostgreSQL tables, enums, indexes, and Drizzle relations
 │       ├── index.ts            # Lazy global pg.Pool (Cloud SQL discrete vars or DATABASE_URL)
 │       └── drizzle.config.ts   # Drizzle Kit schema push/migration config
 ├── shared/
@@ -90,6 +92,7 @@ flowchart LR
 Defined in `client/src/App.tsx`:
 
 - **Public-only routes** (`PublicOnlyRoute` redirects authenticated users to `/dashboard`): `/login`, `/register`
+- **Public standalone scoped route** (outside `AppLayout`, authenticated strictly via `X-Companion-Token`): `/companion/:token`
 - **Protected workspace routes** (`ProtectedRoute` + `AppLayout` sidebar/mobile drawer): `/dashboard`, `/tasks`, `/habits`, `/focus`, `/schedule`, `/notes`, `/automations`, `/settings`
 - Fallback routes (`/` and `*`) redirect to `/dashboard`.
 
@@ -164,3 +167,9 @@ sequenceDiagram
 - **Guided Daily Rituals (`server/src/routes/rituals.routes.ts`, `MorningStartupModal.tsx`, `EveningShutdownModal.tsx`)**:
   - **Morning Startup (`Shift+M`)**: 3-step stepper — *1. Triage Overdue* (atomic batch `Today` / `Tomorrow` / `Archive` via `POST /api/rituals/morning/triage`), *2. Review Capacity & Meetings*, and *3. Lock Day Plan* (1-click lock proposed focus blocks and jump to `/schedule`).
   - **Evening Shutdown (`Shift+E`)**: Displays Planned vs. Actual Pomodoros, Completed Tasks, Habit Streak progress, Top Interruption Culprits bars, and a copyable Markdown daily standup summary (`GET /api/rituals/evening`).
+
+### 9. Bidirectional Note Sync, Native MCP Server, Omnichannel Webhooks & Mobile QR Companion
+- **Bidirectional Note ↔ Task Sync (`server/src/services/notes/noteTaskSync.ts`, `client/src/pages/NotesPage.tsx`, `client/src/pages/TasksPage.tsx`)**: Extracting tasks from a note injects `<!-- ff:task:<uuid> -->` markers inline and links `tasks.source_note_id`. Checking or unchecking a marked checkbox in a note updates the linked task's status (`TODO` ↔ `COMPLETED`), and toggling a task updates the corresponding Markdown checkbox inside its source note using an infinite-loop guard. `NotesPage.tsx` displays `"Synced with Tasks (N)"` badges and a Write/Preview mode that hides raw comment markers, while `TasksPage.tsx` displays compact source badges (`GitHub`, `Email`, `MCP`, `Companion`, `From Note`).
+- **Scoped API Keys & Omnichannel Ingestion (`api_keys`, `server/src/routes/apiKeys.routes.ts`, `server/src/routes/ingest.routes.ts`, `client/src/features/integrations/components/IntegrationsPanel.tsx`)**: API keys (`ff_live_...`) are stored only as SHA-256 hashes alongside per-key `whsec_...` webhook secrets revealed once on creation in **Settings → Developer & Integrations Hub**. GitHub webhooks (`POST /api/ingest/github/:keyPrefix`) verify `X-Hub-Signature-256` against the raw body with `crypto.timingSafeEqual` and deduplicate via a unique index on `(user_id, external_source, external_id)`. Inbound email (`POST /api/ingest/email`) parses `[HIGH]`/`!urgent` priority tokens, strips HTML cleanly, and deduplicates by `messageId`.
+- **Native Streamable HTTP MCP Server (`server/src/mcp/focusflowMcp.ts`, `server/src/routes/mcp.routes.ts`)**: Stateless JSON-RPC MCP endpoint at `/api/mcp` accepting either a standard user JWT or a scoped `ff_live_...` API key (`mcp:read` / `mcp:write`), exposing 7 tools backed directly by FocusFlow services: `get_today_capacity`, `list_tasks`, `create_task`, `start_focus_session`, `log_interruption_or_pause`, `save_context_snapshot`, and `mcp:health` (live status, active session count, and handler latency).
+- **Zero-App Mobile QR Focus Companion (`server/src/routes/companion.routes.ts`, `client/src/features/focus/components/CompanionQrModal.tsx`, `client/src/pages/CompanionPage.tsx`)**: Clicking **Mirror to Phone** on `/focus` calls `POST /api/companion/session-qr` to generate a QR PNG data URL pointing to `/companion/:token` with a domain-separated 2-hour HMAC-SHA256 token. `CompanionPage.tsx` runs outside `AppLayout`, authenticates strictly via `X-Companion-Token` (including live SSE synchronization on `/api/companion/stream` via `sseClient.ts`), provides thumb-friendly Pause (with quick interruption chips `Meeting`, `Chat Ping`, `Blocker`, `Fatigue`), Resume, Complete, and Quick Capture to Inbox controls, and shows a graceful recovery screen when a token expires.

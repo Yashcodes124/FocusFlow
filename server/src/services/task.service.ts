@@ -26,6 +26,7 @@ import {
   listCategoriesByUser,
 } from "../repositories/taxonomy.repository.js";
 import { getObjectStorageAdapter } from "./storage/objectStorage.js";
+import { syncTaskCompletionToSourceNote } from "./notes/noteTaskSync.js";
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
   ALLOWED_OBJECT_ATTACHMENT_MIME_TYPES,
@@ -112,8 +113,15 @@ async function validateOwnershipForRelations(
   }
 }
 
+export type CreateTaskServiceInput = CreateTaskInput & {
+  sourceNoteId?: string | null;
+  externalSource?: string | null;
+  externalId?: string | null;
+  externalUrl?: string | null;
+};
+
 export const createTaskService = async (
-  data: CreateTaskInput,
+  data: CreateTaskServiceInput,
   userId: string,
 ): Promise<HydratedTask> => {
   await validateOwnershipForRelations(userId, data.categoryId, data.tagIds);
@@ -142,6 +150,10 @@ export const createTaskService = async (
     estimatedMinutes: data.estimatedMinutes ?? null,
     estimatedPomodoros: data.estimatedPomodoros ?? null,
     isImportant: data.isImportant ?? false,
+    sourceNoteId: data.sourceNoteId ?? null,
+    externalSource: data.externalSource ?? null,
+    externalId: data.externalId ?? null,
+    externalUrl: data.externalUrl ?? null,
     tagIds: data.tagIds ?? [],
   });
 
@@ -300,6 +312,7 @@ export const updateTaskService = async (
   taskId: string,
   userId: string,
   data: UpdateTaskInput,
+  options?: { skipNoteSync?: boolean },
 ): Promise<HydratedTask> => {
   const existing = await findTaskByIdAndUser(taskId, userId);
   if (!existing) {
@@ -380,12 +393,26 @@ export const updateTaskService = async (
     }
   }
 
+  if (
+    !options?.skipNoteSync &&
+    updated.sourceNoteId &&
+    (existing.status === "COMPLETED") !== (updated.status === "COMPLETED")
+  ) {
+    await syncTaskCompletionToSourceNote(
+      userId,
+      updated.sourceNoteId,
+      updated.id,
+      updated.status === "COMPLETED",
+    );
+  }
+
   return updated;
 };
 
 export const toggleTaskCompleteService = async (
   taskId: string,
   userId: string,
+  options?: { skipNoteSync?: boolean },
 ): Promise<HydratedTask> => {
   const existing = await findTaskByIdAndUser(taskId, userId);
   if (!existing) {
@@ -407,6 +434,15 @@ export const toggleTaskCompleteService = async (
     if (updated.estimatedPomodoros != null && updated.estimatedPomodoros > 0) {
       enqueueCalibrationRecompute(userId);
     }
+  }
+
+  if (!options?.skipNoteSync && updated.sourceNoteId) {
+    await syncTaskCompletionToSourceNote(
+      userId,
+      updated.sourceNoteId,
+      updated.id,
+      updated.status === "COMPLETED",
+    );
   }
 
   return updated;

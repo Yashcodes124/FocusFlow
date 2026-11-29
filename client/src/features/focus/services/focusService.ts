@@ -133,6 +133,12 @@ export interface AbandonSessionResult {
   contextSnapshot: TaskContextSnapshotDTO | null;
 }
 
+export interface CompanionSessionQr {
+  companionUrl: string;
+  qrDataUrl: string;
+  expiresAt: string;
+}
+
 export function extractActiveSessionConflict(
   error: unknown,
 ): ActiveFocusSessionDTO | null {
@@ -240,5 +246,13 @@ export const focusService = {
       snapshot: TaskContextSnapshotDTO | null;
     }>(`/focus/tasks/${taskId}/latest-context`);
     return res.data.data?.snapshot ?? res.data.snapshot ?? null;
+  },
+
+  async createCompanionSessionQr(): Promise<CompanionSessionQr> {
+    const res = await apiClient.post<{
+      success: true;
+      data: CompanionSessionQr;
+    }>("/companion/session-qr");
+    return res.data.data;
   },
 };

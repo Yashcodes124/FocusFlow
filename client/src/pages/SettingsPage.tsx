@@ -37,6 +37,7 @@ import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { InputField, SelectField } from "../components/ui/FormFields";
 import { ErrorBanner } from "../components/ui/States";
+import { IntegrationsPanel } from "../features/integrations/components/IntegrationsPanel";
 import { FOCUS_EASE, TACTILE_TAP } from "../components/motion/motionTokens";
 
 const SWATCHES = ["#0F766E", "#16A34A", "#D97706", "#DC2626", "#6D28D9", "#3F3F46"];
@@ -985,6 +986,9 @@ export function SettingsPage() {
           </div>
         </form>
       </section>
+
+      {/* Developer & Integrations Hub */}
+      <IntegrationsPanel />
 
       {/* Categories & Tags Management */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

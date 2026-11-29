@@ -30,6 +30,10 @@ import scheduleRoutes, {
   calendarSyncRoutes,
 } from "./routes/schedule.routes.js";
 import ritualsRoutes from "./routes/rituals.routes.js";
+import apiKeysRoutes from "./routes/apiKeys.routes.js";
+import ingestRoutes from "./routes/ingest.routes.js";
+import mcpRoutes from "./routes/mcp.routes.js";
+import companionRoutes from "./routes/companion.routes.js";
 
 validateEnvironment();
 
@@ -53,7 +57,13 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-API-Key",
+      "X-Companion-Token",
+      "Mcp-Session-Id",
+    ],
   }),
 );
 
@@ -67,7 +77,14 @@ app.use((_req, res, next) => {
 // Mount signed local storage upload/download before JSON body parser so binary uploads up to 15 MB (including JSON files) stream cleanly
 app.use("/api/attachments", apiRateLimiter, localAttachmentRoutes);
 
-app.use(express.json({ limit: "1mb" }));
+app.use(
+  express.json({
+    limit: "1mb",
+    verify: (req, _res, buf) => {
+      (req as express.Request).rawBody = buf;
+    },
+  }),
+);
 
 // Minimal request logging outside tests
 if (process.env.NODE_ENV !== "test") {
@@ -109,6 +126,10 @@ app.use("/api/capacity", capacityRoutes);
 app.use("/api/automations", automationRoutes);
 app.use("/api/schedule", scheduleRoutes);
 app.use("/api/rituals", ritualsRoutes);
+app.use("/api/api-keys", apiKeysRoutes);
+app.use("/api/ingest", ingestRoutes);
+app.use("/api/mcp", mcpRoutes);
+app.use("/api/companion", companionRoutes);
 
 // 404 for unknown API paths
 app.use("/api", notFoundMiddleware);

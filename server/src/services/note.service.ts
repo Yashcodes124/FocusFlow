@@ -8,6 +8,12 @@ import {
 } from "../repositories/note.repository.js";
 import { findCategoryByIdAndUser } from "../repositories/taxonomy.repository.js";
 import { createTaskService } from "./task.service.js";
+import {
+  findMatchingActionLineIndex,
+  injectTaskMarkerIntoLine,
+  stripAlreadySyncedLines,
+  syncNoteCheckboxesToLinkedTasks,
+} from "./notes/noteTaskSync.js";
 import { extractActionItemsFromNote } from "../utils/noteExtractor.js";
 import type {
   CreateNoteInput,
@@ -47,6 +53,7 @@ export const updateNoteService = async (
   noteId: string,
   userId: string,
   data: UpdateNoteInput,
+  options?: { skipTaskSync?: boolean },
 ) => {
   if (data.categoryId) {
     const cat = await findCategoryByIdAndUser(data.categoryId, userId);
@@ -54,6 +61,11 @@ export const updateNoteService = async (
   }
   const updated = await updateNoteByIdAndUser(noteId, userId, data);
   if (!updated) throw Errors.notFound("Note not found");
+
+  if (!options?.skipTaskSync && data.content !== undefined) {
+    await syncNoteCheckboxesToLinkedTasks(userId, updated.content);
+  }
+
   return updated;
 };
 
@@ -70,7 +82,8 @@ export const extractTasksFromNoteService = async (
   const note = await findNoteByIdAndUser(noteId, userId);
   if (!note) throw Errors.notFound("Note not found");
 
-  const extracted = extractActionItemsFromNote(note.content);
+  const unsyncedContent = stripAlreadySyncedLines(note.content);
+  const extracted = extractActionItemsFromNote(unsyncedContent);
   const candidates =
     input.selectedTitles && input.selectedTitles.length > 0
       ? input.selectedTitles.map((title) => {
@@ -85,10 +98,13 @@ export const extractTasksFromNoteService = async (
       : extracted;
 
   if (candidates.length === 0) {
-    return { createdTasks: [], extractedCount: 0 };
+    return { createdTasks: [], extractedCount: 0, updatedContent: note.content };
   }
 
+  let workingContent = note.content;
+  const usedLineIndices = new Set<number>();
   const createdTasks = [];
+
   for (const item of candidates.slice(0, 20)) {
     const task = await createTaskService(
       {
@@ -102,15 +118,35 @@ export const extractTasksFromNoteService = async (
         pitfallsToAvoid: [],
         categoryId: input.categoryId ?? note.categoryId ?? null,
         isImportant: item.priority === "HIGH",
+        sourceNoteId: note.id,
         tagIds: [],
       },
       userId,
     );
     createdTasks.push(task);
+
+    const lineIndex = findMatchingActionLineIndex(
+      workingContent,
+      item.title,
+      usedLineIndices,
+    );
+    if (lineIndex !== -1) {
+      usedLineIndices.add(lineIndex);
+      workingContent = injectTaskMarkerIntoLine(
+        workingContent,
+        lineIndex,
+        task.id,
+      );
+    }
+  }
+
+  if (workingContent !== note.content) {
+    await updateNoteByIdAndUser(note.id, userId, { content: workingContent });
   }
 
   return {
     createdTasks,
     extractedCount: createdTasks.length,
+    updatedContent: workingContent,
   };
 };

@@ -50,6 +50,10 @@ export interface Task {
   estimatedMinutes: number | null;
   estimatedPomodoros?: number | null;
   isImportant: boolean;
+  sourceNoteId?: string | null;
+  externalSource?: string | null;
+  externalId?: string | null;
+  externalUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }
