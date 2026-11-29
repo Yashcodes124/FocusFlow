@@ -13,6 +13,7 @@ export const QUEUE_NAMES = {
   ROLLOVER_AUDIT: "tasks.rollover.audit",
   CALIBRATION_RECOMPUTE: "calibration.user.recompute",
   AUTOMATION_EVALUATE: "automation.rule.evaluate",
+  CALENDAR_SYNC: "calendar.google.sync",
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -235,6 +236,24 @@ registerQueueWorker<RolloverAuditJobPayload>(
         userId: job.data?.userId,
         minOverdueDays: job.data?.minOverdueDays ?? 3,
       });
+    }
+  },
+);
+
+export interface CalendarSyncJobPayload {
+  userId: string;
+}
+
+registerQueueWorker<CalendarSyncJobPayload>(
+  QUEUE_NAMES.CALENDAR_SYNC,
+  async (jobs) => {
+    const { syncUserCalendar } = await import(
+      "../integrations/googleCalendar/googleCalendarService.js"
+    );
+    for (const job of jobs) {
+      const userId = job.data?.userId;
+      if (!userId || typeof userId !== "string") continue;
+      await syncUserCalendar(userId);
     }
   },
 );

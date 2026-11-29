@@ -10,7 +10,7 @@ FocusFlow is a full-stack TypeScript productivity workspace organized as an npm 
 | Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss`, `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts`, `server/src/services/storage/objectStorage.ts` |
 | Optional OAuth | Firebase Auth client SDK (`firebase/auth`) + `firebase-admin` server ID token verification (dynamically enabled only when configured) | `client/src/lib/firebase.ts`, `server/src/lib/firebase-admin.ts` |
 | Database | PostgreSQL via `pg.Pool` and Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`) | `src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts` |
-| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `server/src/routes/phase3.routes.test.ts`, `client/src/**/*.vitest.test.ts` |
+| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `server/src/services/scheduler/slotPacker.test.ts`, `server/src/routes/phase3.routes.test.ts`, `server/src/routes/phase4.routes.test.ts`, `client/src/**/*.vitest.test.ts` |
 
 ## System Architecture Diagram
 
@@ -54,8 +54,9 @@ flowchart LR
 │       │   ├── focus/          # focusService.ts, PauseContextModal, ResumeContextBanner
 │       │   ├── habits/
 │       │   ├── notes/
+│       │   ├── schedule/       # scheduleService.ts, MorningStartupModal, EveningShutdownModal
 │       │   └── tasks/
-│       ├── pages/              # Route views (Auth, Dashboard, Tasks, Habits, Focus, Notes, Automations, Settings)
+│       ├── pages/              # Route views (Auth, Dashboard, Tasks, Habits, Focus, Schedule, Notes, Automations, Settings)
 │       └── utils/              # Date formatting, Focus Timer helpers, task search, shortcuts, 15 MB attachment utils
 ├── server/                     # Express 5 + TypeScript API workspace
 │   ├── tsconfig.json           # Compiles server/src and ../src/db into server/dist
@@ -63,23 +64,24 @@ flowchart LR
 │       ├── server.ts           # HTTP listener on 0.0.0.0:$PORT (default 3000) + pg-boss lifecycle hooks
 │       ├── app.ts              # Express app, CORS, security headers, local signed upload mount, API mounts (/api/*), SPA serving
 │       ├── events/             # Per-user in-memory SSE hub (sseHub.ts) & typed Domain Event Bus (domainEventBus.ts)
+│       ├── integrations/       # External API clients (googleCalendar/googleCalendarService.ts w/ AES-256-GCM token crypto)
 │       ├── workers/            # Durable PostgreSQL background job queue via pg-boss (queue.ts)
 │       ├── lib/                # Env validation, AppError factories, optional Firebase Admin
 │       ├── middlewares/        # Auth (JWT + optional Firebase), rate limiting, error handling
-│       ├── routes/             # Express routers mounted under /api/* (including /api/events, /api/calibration, /api/capacity, /api/automations, /api/attachments)
+│       ├── routes/             # Express routers mounted under /api/* (including /api/events, /api/calibration, /api/capacity, /api/automations, /api/attachments, /api/calendar, /api/schedule, /api/rituals)
 │       ├── controllers/        # HTTP request parsing & JSON response envelopes
 │       ├── validators/         # Zod request body & query schemas
-│       ├── services/           # Business rules, focus state machine, calibration, capacity, automations engine, S3/R2/local object storage, AI decomposer
+│       ├── services/           # Business rules, focus state machine, calibration, capacity, scheduler/slotPacker, automations engine, S3/R2/local object storage, AI decomposer
 │       ├── repositories/       # Drizzle ORM PostgreSQL queries
 │       ├── utils/              # JWT signing/verification, streak engine, note task extractor
 │       └── tests/              # Pure logic unit tests & live PostgreSQL integration tests (node:test + Vitest)
 ├── src/
 │   └── db/                     # Shared Drizzle PostgreSQL layer
-│       ├── schema.ts           # 16 PostgreSQL tables, enums, indexes, and Drizzle relations
+│       ├── schema.ts           # 19 PostgreSQL tables, enums, indexes, and Drizzle relations
 │       ├── index.ts            # Lazy global pg.Pool (Cloud SQL discrete vars or DATABASE_URL)
 │       └── drizzle.config.ts   # Drizzle Kit schema push/migration config
 ├── shared/
-│   └── types/                  # Shared API & SSE contract DTOs (focus.ts, calibration.ts, automations.ts)
+│   └── types/                  # Shared API & SSE contract DTOs (focus.ts, calibration.ts, automations.ts, schedule.ts)
 └── docs/                       # Project documentation and UI screenshots
 ```
 
@@ -88,7 +90,7 @@ flowchart LR
 Defined in `client/src/App.tsx`:
 
 - **Public-only routes** (`PublicOnlyRoute` redirects authenticated users to `/dashboard`): `/login`, `/register`
-- **Protected workspace routes** (`ProtectedRoute` + `AppLayout` sidebar/mobile drawer): `/dashboard`, `/tasks`, `/habits`, `/focus`, `/notes`, `/automations`, `/settings`
+- **Protected workspace routes** (`ProtectedRoute` + `AppLayout` sidebar/mobile drawer): `/dashboard`, `/tasks`, `/habits`, `/focus`, `/schedule`, `/notes`, `/automations`, `/settings`
 - Fallback routes (`/` and `*`) redirect to `/dashboard`.
 
 ![Sign In Screen](./images/login.png)
@@ -132,7 +134,7 @@ sequenceDiagram
 - **Server-authoritative state machine (`server/src/services/focus.service.ts`)**: Active focus sessions are stored in PostgreSQL with `state` (`RUNNING | PAUSED | COMPLETED | ABANDONED`), `elapsed_sec`, `planned_duration_sec`, `started_at`, `paused_at`, and `last_resumed_at`. On load, `FocusPage.tsx` calls `GET /api/focus/active` and reconciles any optimistic `localStorage` cache (`focusflow_active_timer_v1`) to the server's wall-clock timestamps. Single active session per user is enforced via `409 Conflict` returning `{ error, activeSession }`.
 - **Authenticated SSE cross-tab sync & live notifications (`server/src/events/sseHub.ts`, `client/src/lib/sseClient.ts`)**: Browser consumers (`AppLayout.tsx`, `FocusPage.tsx`, and `AutomationsPage.tsx`) subscribe to `GET /api/events/stream` via native `fetch` + `ReadableStream` with `Authorization: Bearer <token>` (never query-string JWTs) and automatic exponential backoff (`1s → 15s`). `sseClient.ts` multiplexes subscriptions by URL so all mounted views share one live SSE connection per tab. State transitions broadcast `focus.updated`, `focus.completed`, `focus.abandoned`, and `automation.triggered` to every open tab for that user.
 - **Interruption & context recovery (`PauseContextModal.tsx`, `ResumeContextBanner.tsx`)**: Pausing or abandoning a session optionally persists an interruption (`focus_interruptions`) and a task context breadcrumb (`task_context_snapshots`) surfaced automatically above the timer whenever that task is selected.
-- **Durable background jobs (`server/src/workers/queue.ts`)**: `pg-boss` manages persistent scheduled and asynchronous jobs directly in PostgreSQL — recurring email reminders, `calibration:recompute` velocity profile recomputation, `automation.rule.evaluate` event dispatch, and an hourly `automation.overdue.sweep` — started in `server/src/server.ts` and stopped cleanly on `SIGINT`/`SIGTERM`.
+- **Durable background jobs (`server/src/workers/queue.ts`)**: `pg-boss` manages persistent scheduled and asynchronous jobs directly in PostgreSQL — recurring email reminders, `calibration:recompute` velocity profile recomputation, `automation.rule.evaluate` event dispatch, an hourly `automation.overdue.sweep`, and a 15-minute `calendar.google.sync` incremental calendar sync — started in `server/src/server.ts` and stopped cleanly on `SIGINT`/`SIGTERM`.
 
 ![Focus Timer Workspace](./images/focus.png)
 
@@ -140,17 +142,25 @@ sequenceDiagram
 - **Habit streak calculation** (`server/src/utils/streak.ts`): Computes `currentStreak` and `bestStreak` from deduplicated `YYYY-MM-DD` completion keys in the user's IANA timezone, preserving an active streak through yesterday if today has not yet been checked in.
 - **Deterministic note action extraction** (`server/src/utils/noteExtractor.ts`): Parses unchecked Markdown checkboxes (`- [ ]`), `TODO:` / `ACTION:` prefixes, and bullet action lines into deduplicated task drafts without calling external LLM APIs.
 - **EWMA personal velocity & chronotype engine** (`server/src/services/calibration/velocityService.ts`): Pure, deterministic functions compute exponentially weighted moving average (`alpha = 0.35`, ratio clamped to `[0.5, 3.0]`, cold-start guard for `< 2` samples) global and per-category effort multipliers alongside timezone-bucketed hourly completion rates (`peakHours`).
+- **Glass-Box Slot Packer & Ripple Rebalance solver** (`server/src/services/scheduler/slotPacker.ts`): Pure deterministic interval arithmetic that merges overlapping calendar meetings (`subtractBusyIntervals`), classifies free gaps into `DEEP` (`>= 60m`) vs. `SHALLOW` (`25–59m`), packs high-priority multi-Pomodoro tasks into user `peakHours` with transition buffers (`packDaySchedule`), flags overlaps (`findConflictingBlockIds`), and computes minimal future-only relocation diffs (`computeRippleRebalance`) without ever mutating past or unaffected blocks.
 
 ### 5. Global Keyboard Shortcuts & Direct-to-Storage Task Attachments
-- **Global shortcuts (`client/src/utils/shortcuts.ts`, `client/src/components/layout/AppLayout.tsx`, `client/src/components/ShortcutsHelpModal.tsx`)**: A pure matcher (`matchGlobalShortcut`) evaluates modifier and `G` navigation chord shortcuts (`D`, `T`, `H`, `F`, `N`, `A`, `S`) across all authenticated pages while automatically ignoring typing inside inputs, textareas, selects, and `contenteditable` fields (except `Ctrl/Cmd+K`, `Ctrl+N`, `Ctrl+Shift+A`, and `Ctrl+Shift+D`). Creating a task from the global shortcut modal dispatches `focusflow:tasks-changed` so `/dashboard` and `/tasks` refresh seamlessly.
+- **Global shortcuts (`client/src/utils/shortcuts.ts`, `client/src/components/layout/AppLayout.tsx`, `client/src/components/ShortcutsHelpModal.tsx`)**: A pure matcher (`matchGlobalShortcut`) evaluates modifier and `G` navigation chord shortcuts (`D`, `T`, `H`, `F`, `C`, `N`, `A`, `S`) across all authenticated pages while automatically ignoring typing inside inputs, textareas, selects, and `contenteditable` fields (except `Ctrl/Cmd+K`, `Ctrl+N`, `Ctrl+Shift+A`, and `Ctrl+Shift+D`). On `/dashboard`, `Shift+M` opens the Morning Startup Plan modal and `Shift+E` opens the Evening Shutdown modal. Creating a task from the global shortcut modal dispatches `focusflow:tasks-changed` so `/dashboard` and `/tasks` refresh seamlessly.
 - **15 MB Object Storage attachments with signed Local Disk fallback (`server/src/services/storage/objectStorage.ts`, `server/src/validators/attachment.validator.ts`, `client/src/utils/attachments.ts`, `client/src/features/tasks/services/taskService.ts`)**: Tasks support up to **5 files** (**15 MB** each) across a strict allowlist (`PNG`, `JPG`, `WebP`, `GIF`, `PDF`, `TXT`, `MD`, `CSV`, `JSON`, `DOCX`, `XLSX`, `ZIP`; dangerous script/executable formats such as `.html`, `.svg`, `.exe`, `.sh` are blocked). Uploads follow a 3-step **presign → direct `PUT` (with XHR progress bar) → confirm** pipeline backed by Cloudflare R2 / AWS S3 presigned URLs when `STORAGE_*` credentials are configured, or an automatic HMAC-SHA256 signed Local Disk driver (`STORAGE_LOCAL_DIR`, default `./.data/uploads`) verified with `crypto.timingSafeEqual` and strict path confinement. `localAttachmentRoutes` is mounted at `/api/attachments` before `express.json()` so raw binary uploads up to 15 MB (including `.json` files) bypass the JSON body parser. Existing legacy `postgres`-stored attachments (`storageProvider = "postgres"`) remain 100% downloadable through the same dual-mode download endpoint.
 
-### 6. Personal Velocity Calibration, Daily Capacity Physics & Reality-Calibrated AI
+### 6. Personal Velocity Calibration, Calendar-Aware Capacity Physics & Reality-Calibrated AI
 - **Velocity profile persistence & async recomputation (`user_velocity_profiles`, `server/src/services/calibration/velocityService.ts`)**: Completing a task via `PATCH /api/tasks/:id` or `PATCH /api/tasks/:id/toggle` enqueues a singleton `calibration:recompute` job in `pg-boss` (with direct recomputation available via `POST /api/calibration/recompute`). Multipliers and top-3 peak focus hours are surfaced in `SettingsPage.tsx`.
-- **Daily Capacity Meter & Auto-Defer Guard (`server/src/services/capacity/capacityService.ts`, `client/src/features/calibration/components/DailyCapacityBar.tsx`)**: Calculates `availableForTasksMinutes = max(0, dailyFocusBudgetMinutes - habitReservedMinutes)` against velocity-calibrated effort of open tasks due today or overdue. Mounted near the top of `DashboardPage.tsx` and `TasksPage.tsx`, it shows color-coded utilization (`< 85%` emerald, `85–100%` amber, `> 100%` rose) and exposes a 1-click **Auto-Defer Excess** confirmation modal (`dryRun: true` preview → selectable checkboxes with live predicted utilization → `dryRun: false` commit moving chosen low-leverage tasks to tomorrow).
+- **Daily Capacity Meter & Auto-Defer Guard (`server/src/services/capacity/capacityService.ts`, `client/src/features/calibration/components/DailyCapacityBar.tsx`)**: Calculates `availableForTasksMinutes = max(0, dailyFocusBudgetMinutes - habitReservedMinutes - calendarBusyMinutes)` (where `calendarBusyMinutes` is the merged non-all-day, non-FocusFlow-managed meeting time clipped to the user's `workdayStartHour`–`workdayEndHour` window) against velocity-calibrated effort of open tasks due today or overdue. Mounted near the top of `DashboardPage.tsx` and `TasksPage.tsx`, it shows `Meetings` minutes whenever meetings exist, renders color-coded utilization (`< 85%` emerald, `85–100%` amber, `> 100%` rose), and exposes a 1-click **Auto-Defer Excess** confirmation modal (`dryRun: true` preview → selectable checkboxes with live predicted utilization → `dryRun: false` commit moving chosen low-leverage tasks to tomorrow).
 - **Reality-calibrated AI Task Decomposer (`server/src/services/ai.service.ts`, `client/src/components/AiDecomposeModal.tsx`)**: Injects the user's learned multipliers and peak focus hours into the Gemini prompt and deterministically applies category/global calibration to each proposed subtask. The modal displays a calibration context banner (or cold-start note), raw vs. reality-adjusted Pomodoro counts with notes, and persists `estimatedPomodoros` on bulk creation.
 
 ### 7. Deterministic Automation Engine, Domain Event Bus & Management UI
 - **Domain Event Bus (`server/src/events/domainEventBus.ts`)**: Focus and task lifecycle services emit typed domain event envelopes (`focus.started`, `focus.paused`, `focus.completed`, `focus.abandoned`, `task.completed`, `task.overdue_streak`) with a recursion depth guard (`depth >= 1` dropped to prevent infinite trigger loops) into `pg-boss` (`automation.rule.evaluate`).
 - **Rule Evaluator & Built-In Recipes (`server/src/services/automations/automationEngine.ts`, `server/src/routes/automation.routes.ts`)**: Evaluates enabled user rules with per-event idempotency enforced by a unique PostgreSQL index on `automation_runs(rule_id, event_id)`. Supports 4 built-in recipes: `focus_to_habit` (auto check-in daily habit once daily focused minutes hit threshold), `deep_work_webhook` (Slack/Discord/custom JSON webhook with optional `X-FocusFlow-Signature` HMAC-SHA256 header and outbound HTTPS + private-network blocking), `procrastination_breaker` (auto-tags chronically overdue tasks), and `fatigue_circuit_breaker` (detects consecutive short abandoned sessions and pushes a recovery nudge).
 - **Automations Workspace & Live Toasts (`client/src/pages/AutomationsPage.tsx`, `client/src/features/automations/services/automationService.ts`, `client/src/components/layout/AppLayout.tsx`)**: Provides a 4-recipe quick-enable gallery with modal configuration backed by real Categories, Tags, and Habits; Active & Paused Rules list with toggle switches, human-readable IF/THEN summaries, inline synthetic test results/latency, and deletion; and a live-updating Recent Automation Runs audit table paired with dismissible global SSE toast notifications.
+
+### 8. Glass-Box Time-Blocking, Calendar Sync & Daily Rituals
+- **Google Calendar OAuth2 & Manual Meetings (`server/src/integrations/googleCalendar/googleCalendarService.ts`, `server/src/routes/schedule.routes.ts`)**: Uses native `fetch` against Google OAuth2 and Calendar v3 REST APIs (zero heavy SDK dependencies). Access and refresh tokens are encrypted at rest with authenticated AES-256-GCM (`scryptSync` key derived from `CALENDAR_TOKEN_SECRET || JWT_SECRET`), OAuth `state` is HMAC-signed to prevent CSRF, and syncs use incremental `syncToken` cursors (falling back cleanly to a 7-day full sync on HTTP `410 Gone`). When Google credentials are unconfigured, users still get full day planning, conflict detection, and Ripple Rebalance via built-in Manual Meetings (`POST /api/calendar/events/manual`). Optional write-back (`writeBackEnabled`) tags FocusFlow-created Google events with `extendedProperties.private.focusflowManaged = "true"` so they are never double-counted as external conflicts.
+- **Day Timeline & Glass-Box Ghost Blocks (`client/src/pages/SchedulePage.tsx`, `client/src/features/schedule/services/scheduleService.ts`)**: Renders an hourly workday grid (`workdayStartHour`–`workdayEndHour`, configurable in `SettingsPage.tsx`) with a live current-time red indicator, slate meeting cards, solid emerald/indigo locked focus blocks (each with 1-click **Start Focus** navigation to `/focus?taskId=...`), and dashed translucent **Ghost Blocks** from `POST /api/schedule/propose` badged `Deep Peak`, `Deep Window`, or `Shallow Gap`. Approving via the sticky approval bar locks blocks (`POST /api/schedule/lock`); adding an overlapping meeting surfaces an amber conflict banner opening the **Ripple Rebalance Diff** modal (`POST /api/schedule/rebalance/preview` → `POST /api/schedule/rebalance/commit`).
+- **Guided Daily Rituals (`server/src/routes/rituals.routes.ts`, `MorningStartupModal.tsx`, `EveningShutdownModal.tsx`)**:
+  - **Morning Startup (`Shift+M`)**: 3-step stepper — *1. Triage Overdue* (atomic batch `Today` / `Tomorrow` / `Archive` via `POST /api/rituals/morning/triage`), *2. Review Capacity & Meetings*, and *3. Lock Day Plan* (1-click lock proposed focus blocks and jump to `/schedule`).
+  - **Evening Shutdown (`Shift+E`)**: Displays Planned vs. Actual Pomodoros, Completed Tasks, Habit Streak progress, Top Interruption Culprits bars, and a copyable Markdown daily standup summary (`GET /api/rituals/evening`).

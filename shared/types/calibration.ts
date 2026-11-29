@@ -31,6 +31,7 @@ export interface DailyCapacityDTO {
   timezone: string;
   dailyBudgetMinutes: number;
   habitReservedMinutes: number;
+  calendarBusyMinutes: number;
   plannedTaskMinutes: number;
   completedTodayMinutes: number;
   availableForTasksMinutes: number;

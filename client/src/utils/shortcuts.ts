@@ -3,6 +3,7 @@ export type WorkspaceRoute =
   | "/tasks"
   | "/habits"
   | "/focus"
+  | "/schedule"
   | "/notes"
   | "/automations"
   | "/settings";
@@ -66,6 +67,14 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         description: "Toggle light / dark mode",
       },
       {
+        keys: ["Shift", "M"],
+        description: "Open Morning Startup Plan (Dashboard)",
+      },
+      {
+        keys: ["Shift", "E"],
+        description: "Open Evening Shutdown Ritual (Dashboard)",
+      },
+      {
         keys: ["?"],
         description: "Show or hide keyboard shortcuts",
       },
@@ -78,6 +87,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: ["G", "T"], description: "Go to Tasks" },
       { keys: ["G", "H"], description: "Go to Habits" },
       { keys: ["G", "F"], description: "Go to Focus Timer" },
+      { keys: ["G", "C"], description: "Go to Schedule / Calendar" },
       { keys: ["G", "N"], description: "Go to Notes" },
       { keys: ["G", "A"], description: "Go to Automations" },
       { keys: ["G", "S"], description: "Go to Settings" },
@@ -90,6 +100,7 @@ const CHORD_ROUTES: Record<string, WorkspaceRoute> = {
   t: "/tasks",
   h: "/habits",
   f: "/focus",
+  c: "/schedule",
   n: "/notes",
   a: "/automations",
   s: "/settings",

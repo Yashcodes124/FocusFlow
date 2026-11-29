@@ -26,6 +26,8 @@ export interface PublicUser {
   shortBreakMinutes: number;
   longBreakMinutes: number;
   dailyFocusBudgetMinutes: number;
+  workdayStartHour: number;
+  workdayEndHour: number;
   isEmailVerified: boolean;
   hasGoogleLink: boolean;
   createdAt: Date;
@@ -49,6 +51,8 @@ export function sanitizeUser(user: UserRow): PublicUser {
     shortBreakMinutes: user.shortBreakMinutes,
     longBreakMinutes: user.longBreakMinutes,
     dailyFocusBudgetMinutes: user.dailyFocusBudgetMinutes,
+    workdayStartHour: user.workdayStartHour,
+    workdayEndHour: user.workdayEndHour,
     isEmailVerified: user.isEmailVerified,
     hasGoogleLink: Boolean(user.firebaseUid),
     createdAt: user.createdAt,
@@ -115,6 +119,23 @@ export const updateUserProfileService = async (
   userId: string,
   data: UpdateProfileInput,
 ): Promise<PublicUser> => {
+  if (
+    data.workdayStartHour !== undefined ||
+    data.workdayEndHour !== undefined
+  ) {
+    const existing = await findUserById(userId);
+    if (!existing) {
+      throw Errors.notFound("User not found");
+    }
+    const effectiveStart = data.workdayStartHour ?? existing.workdayStartHour;
+    const effectiveEnd = data.workdayEndHour ?? existing.workdayEndHour;
+    if (effectiveEnd <= effectiveStart) {
+      throw Errors.badRequest(
+        "Workday end hour must be after workday start hour",
+      );
+    }
+  }
+
   const updated = await updateUserProfile(userId, data);
   if (!updated) {
     throw Errors.notFound("User not found");

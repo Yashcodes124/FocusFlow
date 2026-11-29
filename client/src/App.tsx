@@ -9,6 +9,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { TasksPage } from "./pages/TasksPage";
 import { HabitsPage } from "./pages/HabitsPage";
 import { FocusPage } from "./pages/FocusPage";
+import { SchedulePage } from "./pages/SchedulePage";
 import { NotesPage } from "./pages/NotesPage";
 import { AutomationsPage } from "./pages/AutomationsPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -74,6 +75,14 @@ export function App() {
             element={
               <ProtectedWorkspace>
                 <FocusPage />
+              </ProtectedWorkspace>
+            }
+          />
+          <Route
+            path="/schedule"
+            element={
+              <ProtectedWorkspace>
+                <SchedulePage />
               </ProtectedWorkspace>
             }
           />

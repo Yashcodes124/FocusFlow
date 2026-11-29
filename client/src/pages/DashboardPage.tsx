@@ -7,6 +7,8 @@ import {
   Circle,
   Flame,
   Plus,
+  Sunrise,
+  Sunset,
   Timer,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -31,10 +33,12 @@ import {
 } from "../utils/dates";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
-import { TASKS_CHANGED_EVENT } from "../utils/shortcuts";
+import { isEditableElement, TASKS_CHANGED_EVENT } from "../utils/shortcuts";
 import { EnergyProfileCard } from "../components/analytics/EnergyProfileCard";
 import { ConsistencyGraph } from "../components/analytics/ConsistencyGraph";
 import { DailyCapacityBar } from "../features/calibration/components/DailyCapacityBar";
+import { MorningStartupModal } from "../features/schedule/components/MorningStartupModal";
+import { EveningShutdownModal } from "../features/schedule/components/EveningShutdownModal";
 import {
   AnimatedNumber,
   ListRowMotion,
@@ -74,6 +78,8 @@ export function DashboardPage() {
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [busyHabitId, setBusyHabitId] = useState<string | null>(null);
   const [capacityRefreshKey, setCapacityRefreshKey] = useState(0);
+  const [morningModalOpen, setMorningModalOpen] = useState(false);
+  const [eveningModalOpen, setEveningModalOpen] = useState(false);
 
   const loadEnergyProfile = useCallback(async () => {
     setEnergyError(null);
@@ -150,6 +156,39 @@ export function DashboardPage() {
       window.removeEventListener(TASKS_CHANGED_EVENT, onTasksChanged);
     };
   }, [loadDashboard]);
+
+  // Dashboard keyboard shortcuts: Shift+M (Morning Plan) & Shift+E (Evening Shutdown)
+  useEffect(() => {
+    const handleRitualShortcut = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !event.shiftKey ||
+        isEditableElement(event.target)
+      ) {
+        return;
+      }
+      if (
+        morningModalOpen ||
+        eveningModalOpen ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        return;
+      }
+      const lower = event.key.toLowerCase();
+      if (lower === "m") {
+        event.preventDefault();
+        setMorningModalOpen(true);
+      } else if (lower === "e") {
+        event.preventDefault();
+        setEveningModalOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleRitualShortcut);
+    return () => window.removeEventListener("keydown", handleRitualShortcut);
+  }, [morningModalOpen, eveningModalOpen]);
 
   const handleQuickCapture = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,10 +361,40 @@ export function DashboardPage() {
             </h1>
           </div>
 
-          <Button onClick={() => navigate("/focus")} size="md">
-            <Timer className="h-4 w-4" aria-hidden="true" />
-            Start focus session
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setMorningModalOpen(true)}
+              data-testid="open-morning-ritual-btn"
+              title="Morning Startup Plan (Shift+M)"
+            >
+              <Sunrise className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <span>Morning Plan</span>
+              <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                ⇧M
+              </kbd>
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setEveningModalOpen(true)}
+              data-testid="open-evening-ritual-btn"
+              title="Evening Shutdown Ritual (Shift+E)"
+            >
+              <Sunset className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+              <span>Evening Shutdown</span>
+              <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                ⇧E
+              </kbd>
+            </Button>
+
+            <Button onClick={() => navigate("/focus")} size="md">
+              <Timer className="h-4 w-4" aria-hidden="true" />
+              Start focus session
+            </Button>
+          </div>
         </div>
       </ScrollReveal>
 
@@ -709,6 +778,17 @@ export function DashboardPage() {
           </div>
         </div>
       ) : null}
+
+      <MorningStartupModal
+        open={morningModalOpen}
+        onClose={() => setMorningModalOpen(false)}
+        onCompleted={loadDashboard}
+      />
+
+      <EveningShutdownModal
+        open={eveningModalOpen}
+        onClose={() => setEveningModalOpen(false)}
+      />
     </div>
   );
 }

@@ -75,6 +75,20 @@ export const automationRunStatusEnum = pgEnum("automation_run_status", [
   "SKIPPED",
   "FAILED",
 ]);
+export const timeBlockStatusEnum = pgEnum("time_block_status", [
+  "PROPOSED",
+  "LOCKED",
+  "COMPLETED",
+  "DISMISSED",
+]);
+export const timeBlockWindowTypeEnum = pgEnum("time_block_window_type", [
+  "DEEP",
+  "SHALLOW",
+]);
+export const calendarEventSourceEnum = pgEnum("calendar_event_source", [
+  "GOOGLE",
+  "MANUAL",
+]);
 
 export const users = pgTable(
   "users",
@@ -93,6 +107,8 @@ export const users = pgTable(
     dailyFocusBudgetMinutes: integer("daily_focus_budget_minutes")
       .notNull()
       .default(240),
+    workdayStartHour: integer("workday_start_hour").notNull().default(9),
+    workdayEndHour: integer("workday_end_hour").notNull().default(18),
     tokenVersion: integer("token_version").notNull().default(0),
     isEmailVerified: boolean("is_email_verified").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -577,6 +593,105 @@ export const automationRuns = pgTable(
   ],
 );
 
+export const calendarConnections = pgTable(
+  "calendar_connections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull().default("google"),
+    accountEmail: text("account_email"),
+    calendarId: text("calendar_id").notNull().default("primary"),
+    encryptedAccessToken: text("encrypted_access_token"),
+    encryptedRefreshToken: text("encrypted_refresh_token"),
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    syncToken: text("sync_token"),
+    writeBackEnabled: boolean("write_back_enabled").notNull().default(false),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("calendar_connections_user_provider_idx").on(
+      table.userId,
+      table.provider,
+    ),
+  ],
+);
+
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    source: calendarEventSourceEnum("source").notNull().default("MANUAL"),
+    externalEventId: text("external_event_id"),
+    title: text("title").notNull(),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+    isAllDay: boolean("is_all_day").notNull().default(false),
+    isFocusFlowManaged: boolean("is_focus_flow_managed")
+      .notNull()
+      .default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("calendar_events_user_window_idx").on(
+      table.userId,
+      table.startAt,
+      table.endAt,
+    ),
+    uniqueIndex("calendar_events_user_external_id_idx").on(
+      table.userId,
+      table.externalEventId,
+    ),
+  ],
+);
+
+export const timeBlocks = pgTable(
+  "time_blocks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+    status: timeBlockStatusEnum("status").notNull().default("LOCKED"),
+    windowType: timeBlockWindowTypeEnum("window_type")
+      .notNull()
+      .default("DEEP"),
+    externalEventId: text("external_event_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("time_blocks_user_window_idx").on(
+      table.userId,
+      table.startAt,
+      table.endAt,
+    ),
+    index("time_blocks_task_id_idx").on(table.taskId),
+  ],
+);
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   notificationPreferences: one(userNotificationPreferences, {
@@ -597,6 +712,9 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   notifications: many(notifications),
   automationRules: many(automationRules),
   automationRuns: many(automationRuns),
+  calendarConnections: many(calendarConnections),
+  calendarEvents: many(calendarEvents),
+  timeBlocks: many(timeBlocks),
 }));
 
 export const userNotificationPreferencesRelations = relations(
@@ -646,6 +764,7 @@ export const tasksRelations = relations(tasks, ({ one, many }) => ({
   focusSessions: many(focusSessions),
   contextSnapshots: many(taskContextSnapshots),
   notifications: many(notifications),
+  timeBlocks: many(timeBlocks),
 }));
 
 export const taskTagsRelations = relations(taskTags, ({ one }) => ({
@@ -765,5 +884,33 @@ export const automationRunsRelations = relations(automationRuns, ({ one }) => ({
   user: one(users, {
     fields: [automationRuns.userId],
     references: [users.id],
+  }),
+}));
+
+export const calendarConnectionsRelations = relations(
+  calendarConnections,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [calendarConnections.userId],
+      references: [users.id],
+    }),
+  }),
+);
+
+export const calendarEventsRelations = relations(calendarEvents, ({ one }) => ({
+  user: one(users, {
+    fields: [calendarEvents.userId],
+    references: [users.id],
+  }),
+}));
+
+export const timeBlocksRelations = relations(timeBlocks, ({ one }) => ({
+  user: one(users, {
+    fields: [timeBlocks.userId],
+    references: [users.id],
+  }),
+  task: one(tasks, {
+    fields: [timeBlocks.taskId],
+    references: [tasks.id],
   }),
 }));

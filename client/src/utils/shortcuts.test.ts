@@ -71,6 +71,13 @@ test("matchGlobalShortcut resolves G navigation chords across all workspace page
   );
   assert.deepEqual(
     matchGlobalShortcut(
+      { key: "c" },
+      { pendingChord: "g", isEditable: false, modalOpen: false },
+    ),
+    { type: "NAVIGATE", to: "/schedule" },
+  );
+  assert.deepEqual(
+    matchGlobalShortcut(
       { key: "s" },
       { pendingChord: "g", isEditable: false, modalOpen: false },
     ),

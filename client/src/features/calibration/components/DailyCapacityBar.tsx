@@ -416,6 +416,17 @@ export function DailyCapacityBar({
               {formatMins(capacity.habitReservedMinutes)}
             </strong>
           </span>
+          {(capacity.calendarBusyMinutes ?? 0) > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span data-testid="capacity-meetings-minutes">
+                Meetings{" "}
+                <strong className="font-mono font-medium tabular-nums text-zinc-700 dark:text-zinc-200">
+                  {formatMins(capacity.calendarBusyMinutes ?? 0)}
+                </strong>
+              </span>
+            </>
+          )}
           <span aria-hidden="true">·</span>
           <span>
             Tasks Planned{" "}

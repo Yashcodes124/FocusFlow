@@ -20,9 +20,13 @@ erDiagram
   users ||--o{ user_velocity_profiles : calibrates
   users ||--o{ automation_rules : configures
   users ||--o{ automation_runs : logs
+  users ||--o{ calendar_connections : connects
+  users ||--o{ calendar_events : syncs
+  users ||--o{ time_blocks : schedules
   users ||--o{ notes : writes
   users ||--o{ notifications : receives
   automation_rules ||--o{ automation_runs : records
+  tasks ||--o{ time_blocks : "scheduled in (CASCADE)"
 
   categories ||--o{ tasks : "categorizes (SET NULL)"
   categories ||--o{ notes : "categorizes (SET NULL)"
@@ -51,6 +55,8 @@ erDiagram
     int short_break_minutes
     int long_break_minutes
     int daily_focus_budget_minutes
+    int workday_start_hour
+    int workday_end_hour
     int token_version
     boolean is_email_verified
   }
@@ -211,6 +217,50 @@ erDiagram
     timestamptz executed_at
   }
 
+  calendar_connections {
+    uuid id PK
+    uuid user_id FK
+    text provider
+    text account_email
+    text calendar_id
+    text encrypted_access_token
+    text encrypted_refresh_token
+    timestamptz token_expires_at
+    text sync_token
+    boolean write_back_enabled
+    timestamptz last_synced_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  calendar_events {
+    uuid id PK
+    uuid user_id FK
+    calendar_event_source source
+    text external_id
+    text title
+    timestamptz start_at
+    timestamptz end_at
+    boolean is_all_day
+    boolean is_focusflow_managed
+    text status
+    timestamptz updated_at
+  }
+
+  time_blocks {
+    uuid id PK
+    uuid user_id FK
+    uuid task_id FK
+    text title
+    timestamptz start_at
+    timestamptz end_at
+    time_block_status status
+    time_block_window_type window_type
+    text google_event_id
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
   notifications {
     uuid id PK
     uuid user_id FK
@@ -238,13 +288,16 @@ erDiagram
 | `automation_trigger_type` | `focus.started`, `focus.paused`, `focus.completed`, `focus.abandoned`, `task.completed`, `task.overdue_streak` |
 | `automation_action_type` | `habit.auto_checkin`, `webhook.dispatch`, `task.tag_needs_breakdown`, `ui.fatigue_nudge` |
 | `automation_run_status` | `SUCCESS`, `SKIPPED`, `FAILED` |
+| `time_block_status` | `PROPOSED`, `LOCKED`, `COMPLETED`, `DISMISSED` |
+| `time_block_window_type` | `DEEP`, `SHALLOW` |
+| `calendar_event_source` | `GOOGLE`, `MANUAL` |
 
 ### Constraints & Indexes
 
-- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`), including `user_velocity_profiles`, `automation_rules`, and `automation_runs`. Deleting an `automation_rule` cascades its `automation_runs`. Deleting a `category` cascades its category-scoped `user_velocity_profiles` row while setting `tasks.category_id` and `notes.category_id` to `NULL`. Deleting a `task` cascades to `task_tags`, `task_attachments`, and `task_context_snapshots`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
+- Deleting a row in `users` cascades to all owned tables (`onDelete: "cascade"`), including `user_velocity_profiles`, `automation_rules`, `automation_runs`, `calendar_connections`, `calendar_events`, and `time_blocks`. Deleting an `automation_rule` cascades its `automation_runs`. Deleting a `category` cascades its category-scoped `user_velocity_profiles` row while setting `tasks.category_id` and `notes.category_id` to `NULL`. Deleting a `task` cascades to `task_tags`, `task_attachments`, `task_context_snapshots`, and `time_blocks`. Deleting a `focus_session` cascades to `focus_interruptions` and sets `task_context_snapshots.session_id` to `NULL`.
 - Deleting a `task` or `habit` sets optional foreign keys (`task_id`, `habit_id`) to `NULL` on dependent records (`onDelete: "set null"`).
-- Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, `habit_completions(habit_id, completed_date)`, `user_velocity_profiles(user_id, category_id)` (where `category_id IS NOT NULL`), `user_velocity_profiles(user_id)` (partial unique index where `category_id IS NULL`), and `automation_runs(rule_id, event_id)` (idempotency guard against duplicate rule execution).
-- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, `task_context_snapshots(task_id, created_at)`, `user_velocity_profiles(user_id)`, `automation_rules(user_id, trigger_type, enabled)`, and `automation_runs(user_id, executed_at)`.
+- Unique indexes enforce uniqueness on `users(email)`, `users(firebase_uid)`, `categories(user_id, name)`, `tags(user_id, name)`, `habit_completions(habit_id, completed_date)`, `user_velocity_profiles(user_id, category_id)` (where `category_id IS NOT NULL`), `user_velocity_profiles(user_id)` (partial unique index where `category_id IS NULL`), `automation_runs(rule_id, event_id)` (idempotency guard against duplicate rule execution), `calendar_connections(user_id, provider)`, and `calendar_events(user_id, external_id)`.
+- Performance indexes cover `focus_interruptions(session_id)`, `focus_interruptions(user_id, created_at)`, `task_context_snapshots(task_id, created_at)`, `user_velocity_profiles(user_id)`, `automation_rules(user_id, trigger_type, enabled)`, `automation_runs(user_id, executed_at)`, `calendar_events(user_id, start_at, end_at)`, and `time_blocks(user_id, start_at, end_at)`.
 - `task_tags` uses a composite primary key `(task_id, tag_id)`.
 - `task_attachments` supports two storage modes:
   - **Object Storage (`local` / `r2` / `s3`)**: Up to **5 files per task**, **15 MB (`15,728,640` bytes) per file**, safe MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`, `text/csv`, `application/json`, `.docx`, `.xlsx`, `.zip`) with blocked dangerous extensions (`.exe`, `.sh`, `.html`, `.svg`, `.js`, etc.). Pending rows (`upload_status = "PENDING"`) are excluded from task listings until confirmed (`upload_status = "READY"`).
@@ -310,8 +363,8 @@ Defined in `server/src/routes/user.routes.ts` and validated by `server/src/valid
 | `POST` | `/api/users/register` | Public (auth rate limit) | `{ name, email, password (min 8), timezone? }` | `201` `{ success, message, data: { user, token }, user, token }` |
 | `POST` | `/api/users/login` | Public (auth rate limit) | `{ email, password }` | `200` `{ success, message, data: { user, token }, user, token }` |
 | `POST` | `/api/users/logout` | Bearer | — | `200` `{ success, message }` (increments `token_version`) |
-| `GET` | `/api/users/me` | Bearer | — | `200` `{ success, data: UserProfile }` (includes `dailyFocusBudgetMinutes`) |
-| `PATCH` / `PUT` | `/api/users/me` | Bearer | `{ name?, theme? ("light"\|"dark"), language? ("en"\|"es"\|"fr"\|"de"), timezone?, focusDurationMinutes? (5–120), shortBreakMinutes? (1–30), longBreakMinutes? (5–60), dailyFocusBudgetMinutes? (30–720) }` | `200` `{ success, message, data: UserProfile }` |
+| `GET` | `/api/users/me` | Bearer | — | `200` `{ success, data: UserProfile }` (includes `dailyFocusBudgetMinutes`, `workdayStartHour`, `workdayEndHour`) |
+| `PATCH` / `PUT` | `/api/users/me` | Bearer | `{ name?, theme? ("light"\|"dark"), language? ("en"\|"es"\|"fr"\|"de"), timezone?, focusDurationMinutes? (5–120), shortBreakMinutes? (1–30), longBreakMinutes? (5–60), dailyFocusBudgetMinutes? (30–720), workdayStartHour? (0–22), workdayEndHour? (1–23, must be > start) }` | `200` `{ success, message, data: UserProfile }` |
 | `GET` | `/api/users/:id` | Bearer (own ID only) | — | `200` `{ success, data: UserProfile }` (`403` for other user IDs) |
 
 ### Dashboard (`/api/dashboard`)
@@ -424,7 +477,7 @@ Defined in `server/src/routes/calibration.routes.ts` and backed by `server/src/s
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/calibration/profile` | Bearer | — | `200` `{ success, data: VelocityProfileDTO }` (`global`, `byCategory`, `chronotype`, `peakHours`, `updatedAt`) |
 | `POST` | `/api/calibration/recompute` | Bearer | — | `200` `{ success, message, data: VelocityProfileDTO }` (synchronously recomputes and persists `user_velocity_profiles`) |
-| `GET` | `/api/capacity/today` | Bearer | — | `200` `{ success, data: DailyCapacityDTO }` (`dailyBudgetMinutes`, `habitReservedMinutes`, `plannedTaskMinutes`, `completedTodayMinutes`, `availableForTasksMinutes`, `remainingMinutes`, `utilizationPct`, `isOvercommitted`, `overcommitMinutes`, `calibratedTaskCount`) |
+| `GET` | `/api/capacity/today` | Bearer | — | `200` `{ success, data: DailyCapacityDTO }` (`dailyBudgetMinutes`, `habitReservedMinutes`, `calendarBusyMinutes`, `plannedTaskMinutes`, `completedTodayMinutes`, `availableForTasksMinutes`, `remainingMinutes`, `utilizationPct`, `isOvercommitted`, `overcommitMinutes`, `calibratedTaskCount`) |
 | `POST` | `/api/capacity/auto-defer` | Bearer | `{ dryRun?: boolean (default false), taskIds?: uuid[] }` | `200` `{ success, message, data: { committed, deferredCount, freedMinutes, targetDate, deferredTasks, newCapacityPreview?, updatedCapacity } }` (`dryRun: true` previews candidates without mutating; `dryRun: false` moves proposed/selected tasks to tomorrow in user's timezone) |
 
 ### AI Task Decomposer (`/api/ai`)
@@ -448,3 +501,42 @@ Defined in `server/src/routes/automation.routes.ts` and backed by `server/src/se
 | `DELETE` | `/api/automations/rules/:id` | Bearer | — | `200` `{ success, message }` (verifies ownership) |
 | `POST` | `/api/automations/rules/:id/test` | Bearer | — | `200` `{ success, data: { ok, statusCode?, latencyMs?, summary?, error? } }` (dispatches signed test ping for webhooks or verifies non-webhook config, and records a test row in `automation_runs`) |
 | `GET` | `/api/automations/runs` | Bearer | — | `200` `{ success, data: Array<AutomationRunDTO & { ruleName }> }` (latest 30 executions ordered by `executedAt desc`) |
+
+### Calendar Sync & Manual Meetings (`/api/calendar`)
+
+Defined in `server/src/routes/schedule.routes.ts` and backed by `server/src/integrations/googleCalendar/googleCalendarService.ts` and `shared/types/schedule.ts`.
+
+| Method | Path | Auth | Request / Query | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/calendar/status` | Bearer | — | `200` `{ success, data: CalendarConnectionStatusDTO }` (`configured`, `connected`, `provider`, `accountEmail`, `calendarId`, `writeBackEnabled`, `lastSyncedAt`) |
+| `GET` | `/api/calendar/google/auth-url` | Bearer | — | `200` `{ success, data: { url } }` (HMAC-signed `state` token) or `503` if Google OAuth env vars are not configured |
+| `GET` | `/api/calendar/google/callback` | Signed `state` | Query: `code`, `state` | Exchanges OAuth code, encrypts tokens with AES-256-GCM, runs initial sync, and redirects to `/schedule?calendar=connected` |
+| `POST` | `/api/calendar/sync` | Bearer | — | `200` `{ success, data: { synced, upsertedCount, deletedCount, usedIncrementalSync, lastSyncedAt } }` |
+| `PATCH` | `/api/calendar/settings` | Bearer | Body: `{ writeBackEnabled: boolean }` | `200` `{ success, data: CalendarConnectionStatusDTO }` |
+| `DELETE` | `/api/calendar/disconnect` | Bearer | — | `200` `{ success, data: { disconnected: true } }` (removes connection & synced `GOOGLE` events; preserves `MANUAL` events) |
+| `POST` | `/api/calendar/events/manual` | Bearer | Body: `{ title, startAt (ISO datetime), endAt (ISO datetime > startAt) }` | `201` `{ success, data: CalendarEventDTO }` |
+| `DELETE` | `/api/calendar/events/:id` | Bearer | — | `200` `{ success, data: { deleted: true, id } }` (verifies ownership) |
+
+### Glass-Box Day Schedule & Ripple Rebalance (`/api/schedule`)
+
+Defined in `server/src/routes/schedule.routes.ts` and backed by `server/src/services/scheduler/slotPacker.ts`.
+
+| Method | Path | Auth | Request / Query | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/schedule/day` | Bearer | Query: `date?` (`YYYY-MM-DD`, defaults to today in user's timezone) | `200` `{ success, data: DayScheduleDTO }` (`date`, `timezone`, `workdayStartHour`, `workdayEndHour`, `peakHours`, `events`, `timeBlocks`, `conflictingBlockIds`) |
+| `POST` | `/api/schedule/propose` | Bearer | Body: `{ date?, bufferMinutes? (0–60, default 10), taskIds?: uuid[] }` | `200` `{ success, data: { date, proposedBlocks, unscheduledTasks } }` (pure ghost preview; does not persist) |
+| `POST` | `/api/schedule/lock` | Bearer | Body: `{ blocks: [{ taskId, title, startAt, endAt, windowType }], writeToGoogle?: boolean }` | `201` `{ success, data: { blocks: TimeBlockDTO[] } }` (persists `LOCKED` blocks; writes back to Google Calendar if `writeBackEnabled` is active) |
+| `POST` | `/api/schedule/rebalance/preview` | Bearer | Body: `{ date?, bufferMinutes? (0–60) }` | `200` `{ success, data: RippleRebalancePreviewDTO }` (`date`, `changes` with old/new timestamps & reason, `unschedulableBlockIds`, `conflictingBlockIds`) |
+| `POST` | `/api/schedule/rebalance/commit` | Bearer | Body: `{ moves: [{ blockId, newStartAt?, newEndAt?, dismiss?: boolean }] }` | `200` `{ success, data: { updatedBlocks, dismissedBlockIds } }` (atomically updates/dismisses locked blocks & syncs Google write-back if present) |
+| `PATCH` | `/api/schedule/blocks/:id` | Bearer | Body: `{ startAt?, endAt?, status? ("PROPOSED"\|"LOCKED"\|"COMPLETED"\|"DISMISSED") }` | `200` `{ success, data: TimeBlockDTO }` |
+| `DELETE` | `/api/schedule/blocks/:id` | Bearer | — | `200` `{ success, data: { deleted: true, id } }` (deletes block & removes synced Google event if present) |
+
+### Guided Morning & Evening Rituals (`/api/rituals`)
+
+Defined in `server/src/routes/rituals.routes.ts`.
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/rituals/morning` | Bearer | — | `200` `{ success, data: { date, timezone, overdueTasks, todayCapacity, todayEvents, proposedBlocks, unscheduledTasks } }` |
+| `POST` | `/api/rituals/morning/triage` | Bearer | `{ decisions: [{ taskId: uuid, action: "today" \| "tomorrow" \| "archive" }] }` | `200` `{ success, data: { updatedCount, todayCapacity, proposedBlocks, unscheduledTasks } }` (atomically updates overdue tasks & recalculates capacity + ghost plan) |
+| `GET` | `/api/rituals/evening` | Bearer | — | `200` `{ success, data: { date, timezone, plannedPomodoros, actualPomodoros, completedFocusMinutes, completedTasksCount, completedTasks, habitsCompletedToday, habitsTotal, activeStreaks, interruptionBreakdown, totalInterruptions, markdownSummary } }` |

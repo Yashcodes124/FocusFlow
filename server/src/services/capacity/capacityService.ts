@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, lt, ne, or } from "drizzle-orm";
 import type {
   AutoDeferCandidateDTO,
   AutoDeferResponseDTO,
@@ -6,6 +6,7 @@ import type {
 } from "../../../../shared/types/calibration.js";
 import { db } from "../../../../src/db/index.js";
 import {
+  calendarEvents,
   categories,
   focusSessions,
   habits,
@@ -57,17 +58,119 @@ const PRIORITY_LEVERAGE_RANK: Record<"LOW" | "MEDIUM" | "HIGH", number> = {
   HIGH: 3,
 };
 
+/**
+ * Converts a local date (`YYYY-MM-DD`) and local wall-clock hour/minute in an
+ * IANA timezone into a UTC epoch timestamp in milliseconds.
+ */
+export function zonedDateTimeToUtcMs(
+  dateKey: string,
+  hour: number,
+  minute: number,
+  timeZone: string,
+): number {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const targetUtcGuess = Date.UTC(y!, m! - 1, d!, hour, minute, 0, 0);
+
+  const getWallClockMs = (epochMs: number): number => {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date(epochMs));
+      const map: Record<string, number> = {};
+      for (const part of parts) {
+        if (part.type !== "literal") {
+          map[part.type] = Number.parseInt(part.value, 10) || 0;
+        }
+      }
+      const hr = map.hour === 24 ? 0 : (map.hour ?? 0);
+      return Date.UTC(
+        map.year ?? y!,
+        (map.month ?? m!) - 1,
+        map.day ?? d!,
+        hr,
+        map.minute ?? 0,
+        map.second ?? 0,
+        0,
+      );
+    } catch {
+      return epochMs;
+    }
+  };
+
+  let utcMs = targetUtcGuess;
+  for (let i = 0; i < 2; i++) {
+    const rendered = getWallClockMs(utcMs);
+    const diff = targetUtcGuess - rendered;
+    if (diff === 0) break;
+    utcMs += diff;
+  }
+  return utcMs;
+}
+
+/**
+ * Clips intervals to `[windowStartMs, windowEndMs]`, merges overlaps, and returns
+ * total unique busy duration in rounded minutes.
+ */
+export function computeMergedBusyMinutes(
+  intervals: ReadonlyArray<{ startMs: number; endMs: number }>,
+  windowStartMs: number,
+  windowEndMs: number,
+): number {
+  if (windowEndMs <= windowStartMs || intervals.length === 0) {
+    return 0;
+  }
+
+  const clipped: Array<{ startMs: number; endMs: number }> = [];
+  for (const item of intervals) {
+    const startMs = Math.max(windowStartMs, item.startMs);
+    const endMs = Math.min(windowEndMs, item.endMs);
+    if (endMs > startMs) {
+      clipped.push({ startMs, endMs });
+    }
+  }
+
+  if (clipped.length === 0) return 0;
+
+  clipped.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  let mergedMs = 0;
+  let curStart = clipped[0]!.startMs;
+  let curEnd = clipped[0]!.endMs;
+
+  for (let i = 1; i < clipped.length; i++) {
+    const next = clipped[i]!;
+    if (next.startMs <= curEnd) {
+      if (next.endMs > curEnd) curEnd = next.endMs;
+    } else {
+      mergedMs += curEnd - curStart;
+      curStart = next.startMs;
+      curEnd = next.endMs;
+    }
+  }
+  mergedMs += curEnd - curStart;
+
+  return Math.round(mergedMs / 60_000);
+}
+
 function computeCapacityMetrics(params: {
   date: string;
   timezone: string;
   dailyBudgetMinutes: number;
   habitReservedMinutes: number;
+  calendarBusyMinutes: number;
   plannedTaskMinutes: number;
   completedTodayMinutes: number;
   calibratedTaskCount: number;
 }): DailyCapacityDTO {
   const dailyBudgetMinutes = Math.max(0, Math.round(params.dailyBudgetMinutes));
   const habitReservedMinutes = Math.max(0, Math.round(params.habitReservedMinutes));
+  const calendarBusyMinutes = Math.max(0, Math.round(params.calendarBusyMinutes));
   const plannedTaskMinutes = Math.max(0, Math.round(params.plannedTaskMinutes));
   const completedTodayMinutes = Math.max(
     0,
@@ -75,7 +178,7 @@ function computeCapacityMetrics(params: {
   );
   const availableForTasksMinutes = Math.max(
     0,
-    dailyBudgetMinutes - habitReservedMinutes,
+    dailyBudgetMinutes - habitReservedMinutes - calendarBusyMinutes,
   );
   const utilizationPct =
     availableForTasksMinutes > 0
@@ -98,6 +201,7 @@ function computeCapacityMetrics(params: {
     timezone: params.timezone,
     dailyBudgetMinutes,
     habitReservedMinutes,
+    calendarBusyMinutes,
     plannedTaskMinutes,
     completedTodayMinutes,
     availableForTasksMinutes,
@@ -146,6 +250,8 @@ async function loadTodayCapacityContext(userId: string) {
       timezone: users.timezone,
       focusDurationMinutes: users.focusDurationMinutes,
       dailyFocusBudgetMinutes: users.dailyFocusBudgetMinutes,
+      workdayStartHour: users.workdayStartHour,
+      workdayEndHour: users.workdayEndHour,
     })
     .from(users)
     .where(eq(users.id, userId))
@@ -161,10 +267,27 @@ async function loadTodayCapacityContext(userId: string) {
     30,
     userRow.dailyFocusBudgetMinutes || 240,
   );
+  const workdayStartHour = Math.min(22, Math.max(0, userRow.workdayStartHour ?? 9));
+  const workdayEndHour = Math.min(
+    23,
+    Math.max(workdayStartHour + 1, userRow.workdayEndHour ?? 18),
+  );
 
   const now = new Date();
   const todayDateKey = formatLocalDate(now, timezone);
   const tomorrowDateKey = addDaysToDateKey(todayDateKey, 1);
+  const workStartMs = zonedDateTimeToUtcMs(
+    todayDateKey,
+    workdayStartHour,
+    0,
+    timezone,
+  );
+  const workEndMs = zonedDateTimeToUtcMs(
+    todayDateKey,
+    workdayEndHour,
+    0,
+    timezone,
+  );
 
   const [
     dailyHabits,
@@ -172,6 +295,7 @@ async function loadTodayCapacityContext(userId: string) {
     velocityRows,
     categoryRows,
     userFocusSessions,
+    todayCalendarEvents,
   ] = await Promise.all([
     db
       .select({
@@ -237,7 +361,31 @@ async function loadTodayCapacityContext(userId: string) {
           ),
         ),
       ),
+    db
+      .select({
+        startAt: calendarEvents.startAt,
+        endAt: calendarEvents.endAt,
+      })
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.userId, userId),
+          eq(calendarEvents.isAllDay, false),
+          eq(calendarEvents.isFocusFlowManaged, false),
+          lt(calendarEvents.startAt, new Date(workEndMs)),
+          gt(calendarEvents.endAt, new Date(workStartMs)),
+        ),
+      ),
   ]);
+
+  const calendarBusyMinutes = computeMergedBusyMinutes(
+    todayCalendarEvents.map((e) => ({
+      startMs: e.startAt.getTime(),
+      endMs: e.endAt.getTime(),
+    })),
+    workStartMs,
+    workEndMs,
+  );
 
   const categoryNameById = new Map(categoryRows.map((c) => [c.id, c.name]));
 
@@ -361,6 +509,7 @@ async function loadTodayCapacityContext(userId: string) {
     timezone,
     dailyBudgetMinutes,
     habitReservedMinutes,
+    calendarBusyMinutes,
     plannedTaskMinutes,
     completedTodayMinutes,
     calibratedTaskCount,
@@ -372,6 +521,7 @@ async function loadTodayCapacityContext(userId: string) {
     tomorrowDateKey,
     dailyBudgetMinutes,
     habitReservedMinutes,
+    calendarBusyMinutes,
     completedTodayMinutes,
     capacity,
     evaluatedTasks,
@@ -466,6 +616,7 @@ export async function autoDeferLowestLeverage(
     timezone: ctx.timezone,
     dailyBudgetMinutes: ctx.dailyBudgetMinutes,
     habitReservedMinutes: ctx.habitReservedMinutes,
+    calendarBusyMinutes: ctx.calendarBusyMinutes,
     plannedTaskMinutes: Math.max(
       0,
       ctx.capacity.plannedTaskMinutes - freedMinutes,

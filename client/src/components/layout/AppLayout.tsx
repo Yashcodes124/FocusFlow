@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Calendar,
   CheckSquare,
   FileText,
   Flame,
@@ -42,6 +43,7 @@ const NAV_ITEMS = [
   { to: "/tasks", label: "Tasks", icon: CheckSquare, chord: "T" },
   { to: "/habits", label: "Habits", icon: Flame, chord: "H" },
   { to: "/focus", label: "Focus", icon: Timer, chord: "F" },
+  { to: "/schedule", label: "Schedule", icon: Calendar, chord: "C" },
   { to: "/notes", label: "Notes", icon: FileText, chord: "N" },
   { to: "/automations", label: "Automations", icon: Zap, chord: "A" },
   { to: "/settings", label: "Settings", icon: Settings, chord: "S" },
@@ -548,7 +550,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 </kbd>
                 <span>
                   {chordPending
-                    ? "Press D, T, H, F, N, A, or S…"
+                    ? "Press D, T, H, F, C, N, A, or S…"
                     : "+ key to jump pages"}
                 </span>
               </span>

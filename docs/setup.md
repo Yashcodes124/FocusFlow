@@ -138,6 +138,18 @@ Used by `server/src/services/storage/objectStorage.ts` for 15 MB presigned task 
 | `STORAGE_SECRET_ACCESS_KEY` | For R2/S3 | — | S3/R2 secret access key |
 | `STORAGE_LOCAL_DIR` | No | `./.data/uploads` | Local directory used when falling back to signed Local Disk storage (gitignored under `.data/`) |
 
+### Optional Google Calendar Two-Way Sync (OAuth2)
+
+Used by `server/src/integrations/googleCalendar/googleCalendarService.ts` for `/schedule` live Google Calendar sync and optional time-block write-back. Leave all blank to use FocusFlow's built-in Manual Meetings without any external OAuth setup.
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `GOOGLE_CALENDAR_CLIENT_ID` | For Google Sync | — | Google Cloud OAuth 2.0 Web Client ID |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` | For Google Sync | — | Google Cloud OAuth 2.0 Web Client Secret |
+| `GOOGLE_CALENDAR_REDIRECT_URI` | For Google Sync | — | Authorized redirect URI (e.g., `http://localhost:3000/api/calendar/google/callback`) |
+| `CALENDAR_TOKEN_SECRET` | Optional | Falls back to `JWT_SECRET` | Secret key used with `scryptSync` + AES-256-GCM to encrypt Google OAuth tokens at rest |
+| `APP_PUBLIC_URL` | Optional | `http://localhost:3000` | Base URL used when redirecting back to `/schedule` after OAuth callback |
+
 ## Available Scripts
 
 ### Root (`package.json`)
@@ -148,7 +160,7 @@ Used by `server/src/services/storage/objectStorage.ts` for 15 MB presigned task 
 | `npm run build` | `npm run build --workspace=client && npm run build --workspace=server` | Type-checks and builds both `client/dist` and `server/dist` (cleaning stale server build files first) |
 | `npm start` | `npm run start --workspace=server` | Runs the compiled production server (`node dist/server/src/server.js`) |
 | `npm run lint` | `npm run lint --workspace=client` | Runs ESLint across the React client (`client/`) |
-| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all 87 unit and live PostgreSQL API integration tests (Focus state machine, SSE client, calibration/capacity, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, streaks, notes, and shortcuts) |
+| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all **99** unit and live PostgreSQL API integration tests (46 Vitest + 53 `node:test`: Focus state machine, SSE client, calibration/capacity, Glass-Box slot packer & Ripple Rebalance, Google Calendar crypto & Phase 4 schedule/ritual routes, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, streaks, notes, and shortcuts) |
 | `npm run db:push` | `npx drizzle-kit push --config=src/db/drizzle.config.ts` | Pushes `src/db/schema.ts` directly to PostgreSQL |
 
 ### Workspace-Specific Scripts

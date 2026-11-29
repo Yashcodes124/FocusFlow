@@ -42,6 +42,7 @@ Set the following environment variables in your hosting provider's secret manage
 | `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_*` | Optional | Only required if enabling Google Sign-In. Note that `VITE_*` variables must be present at **build time** (`npm run build`) because Vite inlines them into `client/dist`. |
 | `GEMINI_API_KEY` | Optional | Enables server-side AI Task Decomposer (`POST /api/ai/decompose-task`). |
 | `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_ENDPOINT`, `STORAGE_REGION` | Recommended in multi-instance/ephemeral deploys | Enables direct-to-bucket Cloudflare R2 or AWS S3 presigned 15 MB attachments (configure bucket CORS for `PUT` from your app origin). When unset, falls back to signed Local Disk storage (`STORAGE_LOCAL_DIR`, default `./.data/uploads`). |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI`, `CALENDAR_TOKEN_SECRET`, `APP_PUBLIC_URL` | Optional | Enables Google Calendar OAuth2 sync and optional time-block write-back on `/schedule` (tokens are encrypted at rest with AES-256-GCM; `CALENDAR_TOKEN_SECRET` falls back to `JWT_SECRET`). Manual meetings and Glass-Box time-blocking work without these variables. |
 
 ## Deploying to Node.js PaaS (Render, Railway, Fly.io, Cloud Run)
 

@@ -124,6 +124,8 @@ export function SettingsPage() {
       shortBreakMinutes: user?.shortBreakMinutes ?? 5,
       longBreakMinutes: user?.longBreakMinutes ?? 15,
       dailyFocusBudgetMinutes: user?.dailyFocusBudgetMinutes ?? 240,
+      workdayStartHour: user?.workdayStartHour ?? 9,
+      workdayEndHour: user?.workdayEndHour ?? 18,
     },
   });
 
@@ -143,6 +145,8 @@ export function SettingsPage() {
       shortBreakMinutes: user.shortBreakMinutes,
       longBreakMinutes: user.longBreakMinutes,
       dailyFocusBudgetMinutes: user.dailyFocusBudgetMinutes ?? 240,
+      workdayStartHour: user.workdayStartHour ?? 9,
+      workdayEndHour: user.workdayEndHour ?? 18,
     });
   }, [user, reset]);
 
@@ -214,10 +218,13 @@ export function SettingsPage() {
         shortBreakMinutes: Number(values.shortBreakMinutes),
         longBreakMinutes: Number(values.longBreakMinutes),
         dailyFocusBudgetMinutes: Number(values.dailyFocusBudgetMinutes),
+        workdayStartHour: Number(values.workdayStartHour),
+        workdayEndHour: Number(values.workdayEndHour),
       });
       setProfileSaved(true);
       toast.success("Preferences saved", {
-        description: "Your profile, timer defaults, and daily focus budget are up to date.",
+        description:
+          "Your profile, timer defaults, working hours, and daily focus budget are up to date.",
       });
     } catch (err) {
       const msg = extractApiErrorMessage(err, "Could not update profile.");
@@ -527,6 +534,48 @@ export function SettingsPage() {
                   );
                 })}
               </div>
+            </div>
+          </div>
+
+          {/* Working Hours (Schedule Timeline Window) */}
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40">
+            <div className="mb-3">
+              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                Working hours
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Defines the visible day timeline window and auto-plan scheduling bounds.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Workday start hour"
+                error={errors.workdayStartHour?.message}
+                data-testid="workday-start-hour-select"
+                {...register("workdayStartHour", { valueAsNumber: true })}
+              >
+                {Array.from({ length: 23 }, (_, hour) => (
+                  <option key={hour} value={hour}>
+                    {formatHour12(hour)}
+                  </option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                label="Workday end hour"
+                error={errors.workdayEndHour?.message}
+                data-testid="workday-end-hour-select"
+                {...register("workdayEndHour", { valueAsNumber: true })}
+              >
+                {Array.from({ length: 23 }, (_, idx) => {
+                  const hour = idx + 1;
+                  return (
+                    <option key={hour} value={hour}>
+                      {formatHour12(hour)}
+                    </option>
+                  );
+                })}
+              </SelectField>
             </div>
           </div>
 
