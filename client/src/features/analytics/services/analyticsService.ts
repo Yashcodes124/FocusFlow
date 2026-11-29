@@ -23,6 +23,23 @@ export interface EnergyWindow {
 export type CapacityBand = "CALIBRATING" | "RECOVERY" | "STEADY" | "PEAK";
 export type BurnoutRisk = "LOW" | "MODERATE" | "HIGH";
 
+export interface DailyFocusPoint {
+  date: string;
+  dayLabel: string;
+  focusMinutes: number;
+  focusHours: number;
+  completedSessions: number;
+  active: boolean;
+}
+
+export interface ConsistencyDayCell {
+  date: string;
+  dayLabel: string;
+  focusMinutes: number;
+  completedSessions: number;
+  intensity: 0 | 1 | 2 | 3 | 4;
+}
+
 export interface EnergyProfile {
   cognitiveCapacityScore: number;
   capacityBand: CapacityBand;
@@ -40,6 +57,12 @@ export interface EnergyProfile {
   recent7dAbandonedRate: number;
   avgFocusDurationMinutes: number;
   focusStreakDays: number;
+  longestStreak30d: number;
+  activeDaysLast7d: number;
+  weeklyFocusHours: number;
+  totalFocusHours30d: number;
+  weeklyFocusSeries: DailyFocusPoint[];
+  consistencyHeatmap28d: ConsistencyDayCell[];
   totalSessions30d: number;
   completedSessions30d: number;
   abandonedSessions30d: number;

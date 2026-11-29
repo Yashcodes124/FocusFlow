@@ -186,7 +186,7 @@ function PauseContextModalDialog({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16, ease: FOCUS_EASE }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pause-context-title"
@@ -203,17 +203,17 @@ function PauseContextModalDialog({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 6, scale: 0.99 }}
         transition={{ duration: 0.2, ease: FOCUS_EASE }}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <h2
               id="pause-context-title"
-              className="text-lg font-semibold text-slate-900 dark:text-slate-100"
+              className="text-lg font-semibold text-zinc-900 dark:text-zinc-100"
             >
               {modalTitle}
             </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
               {modalDescription}
             </p>
           </div>
@@ -223,7 +223,7 @@ function PauseContextModalDialog({
                 onClick={onCancel}
                 disabled={submitting}
                 aria-label="Keep focusing"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </motion.button>
@@ -233,10 +233,10 @@ function PauseContextModalDialog({
               {/* Section 1: Interruption Quick Chips */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                     What interrupted this block?
                   </span>
-                  <span className="text-xs text-slate-400 dark:text-slate-500">
+                  <span className="text-xs text-zinc-400 dark:text-zinc-500">
                     Optional
                   </span>
                 </div>
@@ -258,10 +258,10 @@ function PauseContextModalDialog({
                             prev === chip.source ? null : chip.source,
                           )
                         }
-                        className={`min-h-[34px] cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                        className={`min-h-[34px] cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                           selected
-                            ? "border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300"
-                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                            ? "border-teal-700 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/50 dark:text-teal-300"
+                            : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
                         }`}
                       >
                         {chip.label}
@@ -282,19 +282,19 @@ function PauseContextModalDialog({
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Short note (optional) — e.g. quick deploy question"
-                    className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                    className="min-h-[38px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                   />
                 </div>
               </div>
 
               {/* Section 2: Task Context Breadcrumb (only when a task is linked) */}
               {taskTitle && (
-                <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                       Context breadcrumb
                     </span>
-                    <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    <span className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                       {taskTitle}
                     </span>
                   </div>
@@ -302,7 +302,7 @@ function PauseContextModalDialog({
                   <div className="space-y-1">
                     <label
                       htmlFor="context-stopped-at"
-                      className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                      className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
                     >
                       Where I stopped
                     </label>
@@ -317,14 +317,14 @@ function PauseContextModalDialog({
                         if (validationError) setValidationError(null);
                       }}
                       placeholder="e.g. Finished validation schema in focus.validator.ts"
-                      className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                      className="min-h-[38px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label
                       htmlFor="context-next-step"
-                      className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                      className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
                     >
                       Exact next micro-step
                     </label>
@@ -338,17 +338,17 @@ function PauseContextModalDialog({
                         if (validationError) setValidationError(null);
                       }}
                       placeholder="e.g. Add 409 conflict unit test and run vitest"
-                      className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                      className="min-h-[38px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label
                       htmlFor="context-reference-url"
-                      className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                      className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
                     >
                       Reference URL{" "}
-                      <span className="font-normal text-slate-400 dark:text-slate-500">
+                      <span className="font-normal text-zinc-400 dark:text-zinc-500">
                         (optional)
                       </span>
                     </label>
@@ -362,7 +362,7 @@ function PauseContextModalDialog({
                         if (validationError) setValidationError(null);
                       }}
                       placeholder="https://github.com/org/repo/pull/42"
-                      className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                      className="min-h-[38px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                     />
                   </div>
                 </div>
@@ -378,8 +378,8 @@ function PauseContextModalDialog({
               )}
 
               {/* Actions */}
-              <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-                <span className="text-xs text-slate-400 dark:text-slate-500">
+              <div className="flex flex-col-reverse gap-3 border-t border-zinc-200 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
+                <span className="text-xs text-zinc-400 dark:text-zinc-500">
                   Enter to save · Esc to skip
                 </span>
 

@@ -207,7 +207,7 @@ function AiUniversalBreakdownBody({
         <form onSubmit={handleGenerate} className="space-y-3">
           <label
             htmlFor="ai-universal-prompt"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
           >
             {meta.inputLabel}
           </label>
@@ -217,7 +217,7 @@ function AiUniversalBreakdownBody({
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder={meta.placeholder}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
 
           <div className="flex items-center justify-end gap-2">
@@ -239,20 +239,20 @@ function AiUniversalBreakdownBody({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: FOCUS_EASE }}
-              className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800"
+              className="space-y-4 border-t border-zinc-200 pt-4 dark:border-zinc-800"
             >
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                   Strategy
                 </p>
                 <p className="mt-1">{result.strategySummary}</p>
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                   Recommended steps ({result.steps.length})
                 </p>
-                <div className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                <div className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                   {result.steps.map((step, idx) => {
                     const checked = selectedIndexes.includes(idx);
                     return (
@@ -268,8 +268,8 @@ function AiUniversalBreakdownBody({
                           aria-pressed={checked}
                           className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors ${
                             checked
-                              ? "border-blue-600 bg-blue-600 text-white"
-                              : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"
+                              ? "border-teal-700 bg-teal-700 text-white"
+                              : "border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
                           }`}
                         >
                           {checked && (
@@ -278,16 +278,16 @@ function AiUniversalBreakdownBody({
                         </motion.button>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                            <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                               {step.title}
                             </p>
-                            <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                               <Clock className="h-3 w-3" aria-hidden="true" />
                               {step.estimatedMinutes}m · {step.priority}
                             </span>
                           </div>
                           {step.description && (
-                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                               {step.description}
                             </p>
                           )}
@@ -312,7 +312,7 @@ function AiUniversalBreakdownBody({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
                 {contextType === "habit" && onApplyToHabit && (
                   <Button size="sm" variant="secondary" onClick={handleApplyHabit}>
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />

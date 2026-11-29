@@ -28,11 +28,11 @@ function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen bg-slate-50 dark:bg-slate-950 lg:grid-cols-12">
-      <div className="hidden flex-col justify-between border-r border-slate-200 bg-white p-12 dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 lg:flex">
+    <div className="grid min-h-screen bg-zinc-50 dark:bg-zinc-950 lg:grid-cols-12">
+      <div className="hidden flex-col justify-between border-r border-zinc-200 bg-white p-12 dark:border-zinc-800 dark:bg-zinc-900 lg:col-span-5 lg:flex">
         <div>
           <span
-            className="text-xl font-bold tracking-tight text-slate-900 dark:text-white"
+            className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white"
             style={{ fontFamily: "var(--font-display)" }}
           >
             FocusFlow
@@ -41,54 +41,54 @@ function AuthShell({
 
         <div className="max-w-md space-y-8">
           <div className="space-y-3">
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Decide what matters today, then finish it without noise.
             </h1>
-            <p className="text-sm leading-6 text-slate-600 dark:text-slate-400">
+            <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
               FocusFlow connects your task backlog, daily habits, notes, and
               timed deep-work sessions into one structured workspace.
             </p>
           </div>
 
-          <ul className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800">
+          <ul className="space-y-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
             <li className="flex items-start gap-3">
               <ListChecks
-                className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   Prioritized daily execution
                 </p>
-                <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                   Organize tasks by due date, priority, categories, and tags.
                 </p>
               </div>
             </li>
             <li className="flex items-start gap-3">
               <Timer
-                className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   Protected focus sessions
                 </p>
-                <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                   Link Pomodoro blocks directly to tasks and track real minutes.
                 </p>
               </div>
             </li>
             <li className="flex items-start gap-3">
               <Flame
-                className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   Honest habit streaks
                 </p>
-                <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                   Daily check-ins with timezone-accurate streak history.
                 </p>
               </div>
@@ -96,7 +96,7 @@ function AuthShell({
           </ul>
         </div>
 
-        <p className="text-xs text-slate-400 dark:text-slate-500">
+        <p className="text-xs text-zinc-400 dark:text-zinc-500">
           Calm daily planning · Keyboard accessible
         </p>
       </div>
@@ -105,19 +105,19 @@ function AuthShell({
         <div className="w-full max-w-md space-y-6">
           <div className="lg:hidden">
             <span
-              className="text-lg font-bold tracking-tight text-slate-900 dark:text-white"
+              className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white"
               style={{ fontFamily: "var(--font-display)" }}
             >
               FocusFlow
             </span>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-zinc-200 bg-white p-6 sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="mb-6">
-              <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                 {title}
               </h2>
-              <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+              <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
                 {subtitle}
               </p>
             </div>
@@ -218,10 +218,10 @@ export function LoginPage() {
           <>
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+                <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-2.5 text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                <span className="bg-white px-2.5 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
                   or continue with
                 </span>
               </div>
@@ -239,11 +239,11 @@ export function LoginPage() {
           </>
         )}
 
-        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
           New to FocusFlow?{" "}
           <Link
             to="/register"
-            className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+            className="font-medium text-teal-700 hover:underline dark:text-teal-400"
           >
             Create an account
           </Link>
@@ -365,10 +365,10 @@ export function RegisterPage() {
           <>
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+                <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-2.5 text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                <span className="bg-white px-2.5 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
                   or continue with
                 </span>
               </div>
@@ -386,11 +386,11 @@ export function RegisterPage() {
           </>
         )}
 
-        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
           Already have an account?{" "}
           <Link
             to="/login"
-            className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+            className="font-medium text-teal-700 hover:underline dark:text-teal-400"
           >
             Sign in
           </Link>

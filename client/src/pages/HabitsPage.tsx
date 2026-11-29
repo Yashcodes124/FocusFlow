@@ -40,7 +40,7 @@ import {
 import { TACTILE_TAP } from "../components/motion/motionTokens";
 
 const HABIT_COLORS = [
-  "#2563EB",
+  "#0F766E",
   "#0D9488",
   "#16A34A",
   "#D97706",
@@ -76,7 +76,8 @@ export function HabitsPage() {
       description: "",
       frequency: "DAILY",
       target: 1,
-      color: "#2563EB",
+      estimatedMinutes: 15,
+      color: "#0F766E",
     },
   });
 
@@ -128,7 +129,8 @@ export function HabitsPage() {
       description: prefill?.description ?? "",
       frequency: "DAILY",
       target: 1,
-      color: "#2563EB",
+      estimatedMinutes: 15,
+      color: "#0F766E",
     });
     setModalOpen(true);
   };
@@ -142,6 +144,7 @@ export function HabitsPage() {
       description: habit.description ?? "",
       frequency: habit.frequency,
       target: habit.target,
+      estimatedMinutes: habit.estimatedMinutes ?? 15,
       color: habit.color,
     });
     setModalOpen(true);
@@ -155,6 +158,7 @@ export function HabitsPage() {
         description: values.description?.trim() || null,
         frequency: values.frequency,
         target: Number(values.target),
+        estimatedMinutes: Number(values.estimatedMinutes) || 15,
         color: values.color,
         pitfallsToAvoid,
       };
@@ -238,10 +242,10 @@ export function HabitsPage() {
       <ScrollReveal immediate yOffset={10}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Habits
             </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
               <span className="font-mono tabular-nums">
                 <AnimatedNumber value={completedTodayCount} />/{habits.length}
               </span>{" "}
@@ -258,7 +262,7 @@ export function HabitsPage() {
               onClick={() => setAiBreakdownOpen(true)}
             >
               <Sparkles
-                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                className="h-4 w-4 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               AI Break Down Habit
@@ -287,7 +291,7 @@ export function HabitsPage() {
                 onClick={() => setAiBreakdownOpen(true)}
               >
                 <Sparkles
-                  className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                  className="h-4 w-4 text-teal-700 dark:text-teal-400"
                   aria-hidden="true"
                 />
                 AI Break Down Habit
@@ -301,7 +305,7 @@ export function HabitsPage() {
         />
       ) : (
         <ScrollReveal immediate delay={0.04}>
-          <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
             <AnimatePresence initial={false}>
               {habits.map((habit, idx) => {
                 const todayEntry = habit.recent7Days[habit.recent7Days.length - 1];
@@ -329,10 +333,10 @@ export function HabitsPage() {
                             ? `Uncheck "${habit.name}" for today`
                             : `Check in "${habit.name}" for today`
                         }
-                        className={`mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                           habit.completedToday
                             ? "border-emerald-600 bg-emerald-600 text-white"
-                            : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
+                            : "border-zinc-300 bg-white hover:border-teal-700 dark:border-zinc-600 dark:bg-zinc-900"
                         }`}
                       >
                         {habit.completedToday && (
@@ -347,24 +351,24 @@ export function HabitsPage() {
                         style={{ backgroundColor: habit.color }}
                         aria-hidden="true"
                       />
-                      <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                         {habit.name}
                       </h2>
                     </div>
 
                     {habit.description && (
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                         {habit.description}
                       </p>
                     )}
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-zinc-700 dark:text-zinc-200">
                         <Flame
                           className={`h-3.5 w-3.5 ${
                             habit.currentStreak > 0
                               ? "text-amber-500"
-                              : "text-slate-300 dark:text-slate-600"
+                              : "text-zinc-300 dark:text-zinc-600"
                           }`}
                           aria-hidden="true"
                         />
@@ -373,7 +377,7 @@ export function HabitsPage() {
                       <span aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                         <Trophy
-                          className="h-3.5 w-3.5 text-slate-400"
+                          className="h-3.5 w-3.5 text-zinc-400"
                           aria-hidden="true"
                         />
                         {habit.bestStreak}d best
@@ -381,6 +385,10 @@ export function HabitsPage() {
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
                         {habit.weeklyCompletedCount}/7 this week ({weeklyPct}%)
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        {habit.estimatedMinutes ?? 15}m/day
                       </span>
                     </div>
 
@@ -424,10 +432,10 @@ export function HabitsPage() {
                           title={`${day.date}: ${day.completed ? "Completed" : "Missed"}`}
                           aria-label={`${habit.name} on ${day.date}: ${day.completed ? "completed" : "not completed"}`}
                           aria-pressed={day.completed}
-                          className={`flex h-9 w-8 cursor-pointer flex-col items-center justify-center rounded-md border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                          className={`flex h-9 w-8 cursor-pointer flex-col items-center justify-center rounded-md border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                             day.completed
                               ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                              : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
                           }`}
                         >
                           <span>{label}</span>
@@ -443,7 +451,7 @@ export function HabitsPage() {
                       onClick={() => navigate(`/focus?habitId=${habit.id}`)}
                       title="Enter Focus Mode for this habit"
                       aria-label={`Focus on habit "${habit.name}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-teal-400"
                     >
                       <Timer className="h-4 w-4" aria-hidden="true" />
                     </motion.button>
@@ -451,7 +459,7 @@ export function HabitsPage() {
                       type="button"
                       onClick={() => openEditModal(habit)}
                       aria-label={`Edit habit "${habit.name}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -460,7 +468,7 @@ export function HabitsPage() {
                       disabled={busyKey === habit.id}
                       onClick={() => handleDelete(habit)}
                       aria-label={`Delete habit "${habit.name}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -503,7 +511,7 @@ export function HabitsPage() {
             {...register("description")}
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <SelectField
               label="Frequency"
               error={errors.frequency?.message}
@@ -522,10 +530,19 @@ export function HabitsPage() {
               error={errors.target?.message}
               {...register("target")}
             />
+
+            <InputField
+              label="Daily minutes"
+              type="number"
+              min={1}
+              max={480}
+              error={errors.estimatedMinutes?.message}
+              {...register("estimatedMinutes")}
+            />
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <legend className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
               Indicator color
             </legend>
             <div className="flex items-center gap-2.5">
@@ -538,7 +555,7 @@ export function HabitsPage() {
                   aria-pressed={selectedColor === hex}
                   className={`h-8 w-8 rounded-full transition-transform ${
                     selectedColor === hex
-                      ? "ring-2 ring-blue-600 ring-offset-2 dark:ring-offset-slate-900"
+                      ? "ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-zinc-900"
                       : "hover:scale-105"
                   }`}
                   style={{ backgroundColor: hex }}
@@ -553,7 +570,7 @@ export function HabitsPage() {
             placeholder="e.g. Skipping on travel days or starting too late at night…"
           />
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>

@@ -170,9 +170,16 @@ export function matchGlobalShortcut(
 }
 
 export const TASKS_CHANGED_EVENT = "focusflow:tasks-changed";
+export const CATEGORIES_CHANGED_EVENT = "focusflow:categories-changed";
 
 export function notifyTasksChanged(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(TASKS_CHANGED_EVENT));
+  }
+}
+
+export function notifyCategoriesChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(CATEGORIES_CHANGED_EVENT));
   }
 }

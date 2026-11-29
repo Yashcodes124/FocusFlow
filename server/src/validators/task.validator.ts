@@ -60,7 +60,7 @@ export const createTaskSchema = z.object({
     .nullable(),
   status: statusInputSchema.optional().default("TODO"),
   priority: priorityInputSchema.optional().default("MEDIUM"),
-  color: colorHexSchema.optional().default("#2563EB"),
+  color: colorHexSchema.optional().default("#0F766E"),
   categoryId: uuidSchema.optional().nullable(),
   dueDate: nullableDateSchema,
   reminderTime: nullableDateSchema,

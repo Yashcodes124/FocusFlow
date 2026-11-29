@@ -62,29 +62,29 @@ function DecomposeLoadingSkeleton() {
       aria-label="Generating task breakdown"
       className="space-y-4 pt-1"
     >
-      <div className="rounded-xl border border-blue-200/70 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-950/20">
+      <div className="rounded-xl border border-teal-200/70 bg-teal-50/60 p-4 dark:border-teal-900/50 dark:bg-teal-950/20">
         <div className="flex items-center gap-2">
-          <div className="h-4 w-4 animate-pulse rounded bg-blue-300 dark:bg-blue-800" />
-          <div className="h-3.5 w-36 animate-pulse rounded bg-blue-200 dark:bg-blue-900" />
+          <div className="h-4 w-4 animate-pulse rounded bg-teal-300 dark:bg-teal-800" />
+          <div className="h-3.5 w-36 animate-pulse rounded bg-teal-200 dark:bg-teal-900" />
         </div>
-        <div className="mt-2.5 h-4 w-4/5 animate-pulse rounded bg-blue-200/80 dark:bg-blue-900/70" />
+        <div className="mt-2.5 h-4 w-4/5 animate-pulse rounded bg-teal-200/80 dark:bg-teal-900/70" />
       </div>
 
       <div className="space-y-2.5">
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80"
+            className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/80"
           >
             <div className="flex items-start gap-3">
-              <div className="mt-1 h-4 w-4 shrink-0 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="mt-1 h-4 w-4 shrink-0 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
               <div className="flex-1 space-y-2.5">
-                <div className="h-4 w-3/5 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-3 w-11/12 animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-4 w-3/5 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+                <div className="h-3 w-11/12 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <div className="h-7 w-28 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800/70" />
-                  <div className="h-7 w-24 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800/70" />
-                  <div className="h-7 w-32 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800/70" />
+                  <div className="h-7 w-28 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/70" />
+                  <div className="h-7 w-24 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/70" />
+                  <div className="h-7 w-32 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/70" />
                 </div>
               </div>
             </div>
@@ -263,7 +263,7 @@ export function AiDecomposeModal({
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <label
                 htmlFor="ai-goal-input"
-                className="text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
                 Goal to break down
               </label>
@@ -271,7 +271,7 @@ export function AiDecomposeModal({
                 className={`font-mono text-xs tabular-nums ${
                   trimmedGoal.length > 300
                     ? "text-red-600 dark:text-red-400"
-                    : "text-slate-400 dark:text-slate-500"
+                    : "text-zinc-400 dark:text-zinc-500"
                 }`}
               >
                 {trimmedGoal.length}/300
@@ -285,7 +285,7 @@ export function AiDecomposeModal({
               onChange={(e) => setGoal(e.target.value)}
               disabled={isGenerating || isCommitting}
               placeholder="e.g., Build authentication and role-based access control"
-              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
             />
             {goalTooShort && (
               <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
@@ -298,7 +298,7 @@ export function AiDecomposeModal({
             <div className="w-full sm:max-w-[220px]">
               <label
                 htmlFor="ai-target-date"
-                className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400"
+                className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
               >
                 Target deadline (optional)
               </label>
@@ -308,7 +308,7 @@ export function AiDecomposeModal({
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
                 disabled={isGenerating || isCommitting}
-                className="block min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="block min-h-[38px] w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
@@ -359,16 +359,16 @@ export function AiDecomposeModal({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.28, ease: FOCUS_EASE }}
-              className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800"
+              className="space-y-4 border-t border-zinc-200 pt-4 dark:border-zinc-800"
             >
               {/* Strategy summary */}
-              <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 dark:border-blue-900/60 dark:bg-blue-950/30">
+              <div className="rounded-xl border border-teal-200/80 bg-teal-50/70 px-4 py-3 dark:border-teal-900/60 dark:bg-teal-950/30">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-300">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     Execution strategy
                   </span>
-                  <span className="font-mono text-xs tabular-nums text-blue-700/80 dark:text-blue-300/80">
+                  <span className="font-mono text-xs tabular-nums text-teal-800/80 dark:text-teal-300/80">
                     Context: {result.workspaceContext.pendingTaskCount} pending ·{" "}
                     {result.workspaceContext.categoriesCount}{" "}
                     {result.workspaceContext.categoriesCount === 1
@@ -376,7 +376,7 @@ export function AiDecomposeModal({
                       : "categories"}
                   </span>
                 </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
                   {result.strategySummary}
                 </p>
               </div>
@@ -385,18 +385,18 @@ export function AiDecomposeModal({
               {result.velocitySummary && (
                 <div
                   data-testid="ai-calibration-banner"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/70"
                 >
-                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                  <div className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
                     <Gauge
-                      className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400"
+                      className="h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-400"
                       aria-hidden="true"
                     />
                     {result.velocitySummary.globalSampleCount >= 2 ||
                     result.velocitySummary.calibratedSubtaskCount > 0 ? (
                       <span>
                         Calibrated with your history (
-                        <strong className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        <strong className="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                           {result.velocitySummary.globalMultiplier.toFixed(2)}x
                         </strong>{" "}
                         personal velocity
@@ -410,13 +410,13 @@ export function AiDecomposeModal({
                         )
                       </span>
                     ) : (
-                      <span className="text-slate-500 dark:text-slate-400">
+                      <span className="text-zinc-500 dark:text-zinc-400">
                         Building calibration baseline — complete 2+ timed tasks to
                         auto-adjust estimates.
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                     {result.velocitySummary.globalSampleCount}{" "}
                     {result.velocitySummary.globalSampleCount === 1
                       ? "sample"
@@ -427,13 +427,13 @@ export function AiDecomposeModal({
 
               {/* Subtask list header */}
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
                   Review and customize subtasks before adding them to your list
                 </p>
                 <button
                   type="button"
                   onClick={handleToggleAll}
-                  className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
                 >
                   {selectedDrafts.length === drafts.length
                     ? "Deselect all"
@@ -448,8 +448,8 @@ export function AiDecomposeModal({
                     key={item.key}
                     className={`rounded-xl border p-3.5 transition-opacity ${
                       item.selected
-                        ? "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/60"
-                        : "border-slate-200/70 bg-slate-50/60 opacity-60 dark:border-slate-800/60 dark:bg-slate-900/40"
+                        ? "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950/60"
+                        : "border-zinc-200/70 bg-zinc-50/60 opacity-60 dark:border-zinc-800/60 dark:bg-zinc-900/40"
                     }`}
                   >
                   <div className="flex items-start gap-3">
@@ -460,7 +460,7 @@ export function AiDecomposeModal({
                         updateDraft(item.key, { selected: e.target.checked })
                       }
                       aria-label={`Include subtask ${idx + 1}: ${item.title || "Untitled"}`}
-                      className="mt-2 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-600 dark:border-slate-600 dark:bg-slate-900"
+                      className="mt-2 h-4 w-4 shrink-0 rounded border-zinc-300 text-teal-700 focus:ring-teal-600 dark:border-zinc-600 dark:bg-zinc-900"
                     />
 
                     <div className="min-w-0 flex-1 space-y-2">
@@ -473,7 +473,7 @@ export function AiDecomposeModal({
                         }
                         aria-label={`Subtask ${idx + 1} title`}
                         placeholder="Subtask title"
-                        className="block w-full rounded-md border border-slate-200 bg-transparent px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:text-slate-100 dark:focus:bg-slate-900"
+                        className="block w-full rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-sm font-medium text-zinc-900 focus:border-teal-700 focus:bg-white focus:outline-none dark:border-zinc-700 dark:text-zinc-100 dark:focus:bg-zinc-900"
                       />
 
                       <textarea
@@ -485,7 +485,7 @@ export function AiDecomposeModal({
                         }
                         aria-label={`Subtask ${idx + 1} description`}
                         placeholder="Acceptance criteria or notes"
-                        className="block w-full rounded-md border border-slate-200/80 bg-transparent px-2.5 py-1.5 text-xs leading-5 text-slate-600 focus:border-blue-600 focus:bg-white focus:text-slate-900 focus:outline-none dark:border-slate-800 dark:text-slate-400 dark:focus:bg-slate-900 dark:focus:text-slate-200"
+                        className="block w-full rounded-md border border-zinc-200/80 bg-transparent px-2.5 py-1.5 text-xs leading-5 text-zinc-600 focus:border-teal-700 focus:bg-white focus:text-zinc-900 focus:outline-none dark:border-zinc-800 dark:text-zinc-400 dark:focus:bg-zinc-900 dark:focus:text-zinc-200"
                       />
 
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -500,24 +500,24 @@ export function AiDecomposeModal({
                             <>
                               <label
                                 title={item.calibrationNote ?? undefined}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                               >
                                 <Clock
-                                  className="h-3.5 w-3.5 text-slate-400"
+                                  className="h-3.5 w-3.5 text-zinc-400"
                                   aria-hidden="true"
                                 />
                                 <span className="sr-only">
                                   Estimated Pomodoros for subtask {idx + 1}
                                 </span>
                                 {isAdjusted && (
-                                  <span className="font-mono text-[11px] tabular-nums text-slate-400 line-through dark:text-slate-500">
+                                  <span className="font-mono text-[11px] tabular-nums text-zinc-400 line-through dark:text-zinc-500">
                                     {item.rawEstimatedPomodoros}
                                   </span>
                                 )}
                                 {isAdjusted && (
                                   <span
                                     aria-hidden="true"
-                                    className="text-[11px] text-slate-400"
+                                    className="text-[11px] text-zinc-400"
                                   >
                                     →
                                   </span>
@@ -530,7 +530,7 @@ export function AiDecomposeModal({
                                       estimatedPomodoros: Number(e.target.value),
                                     })
                                   }
-                                  className="bg-transparent font-mono text-xs font-medium text-slate-800 focus:outline-none dark:text-slate-200"
+                                  className="bg-transparent font-mono text-xs font-medium text-zinc-800 focus:outline-none dark:text-zinc-200"
                                 >
                                   {Array.from(
                                     { length: maxOptions },
@@ -545,7 +545,7 @@ export function AiDecomposeModal({
                               {isAdjusted && (
                                 <span
                                   title={item.calibrationNote ?? undefined}
-                                  className="font-mono text-[11px] font-medium tabular-nums text-blue-700 dark:text-blue-400"
+                                  className="font-mono text-[11px] font-medium tabular-nums text-teal-800 dark:text-teal-400"
                                 >
                                   Reality-adjusted ({item.appliedMultiplier.toFixed(2)}x)
                                 </span>
@@ -563,7 +563,7 @@ export function AiDecomposeModal({
                               priority: e.target.value as AiSubtaskPriority,
                             })
                           }
-                          className="min-h-[30px] rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          className="min-h-[30px] rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs font-medium text-zinc-700 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                         >
                           <option value="low">Low priority</option>
                           <option value="medium">Medium priority</option>
@@ -580,7 +580,7 @@ export function AiDecomposeModal({
                                 suggestedCategoryId: e.target.value,
                               })
                             }
-                            className="min-h-[30px] rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            className="min-h-[30px] rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs font-medium text-zinc-700 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                           >
                             <option value="">No category</option>
                             {categories.map((cat) => (
@@ -592,9 +592,9 @@ export function AiDecomposeModal({
                         )}
 
                         {/* Due date selector */}
-                        <label className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                        <label className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
                           <Calendar
-                            className="h-3.5 w-3.5 text-slate-400"
+                            className="h-3.5 w-3.5 text-zinc-400"
                             aria-hidden="true"
                           />
                           <span className="sr-only">
@@ -609,13 +609,13 @@ export function AiDecomposeModal({
                                 suggestedDueDate: e.target.value,
                               })
                             }
-                            className="bg-transparent font-mono text-xs text-slate-800 focus:outline-none dark:text-slate-200"
+                            className="bg-transparent font-mono text-xs text-zinc-800 focus:outline-none dark:text-zinc-200"
                           />
                         </label>
                       </div>
 
                       {item.calibrationNote && (
-                        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                           {item.calibrationNote}
                         </p>
                       )}
@@ -632,8 +632,8 @@ export function AiDecomposeModal({
             )}
 
             {/* Modal footer */}
-            <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-              <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+            <div className="flex flex-col gap-3 border-t border-zinc-200 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
+              <p className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                 {selectedDrafts.length} of {drafts.length} selected ·{" "}
                 {totalSelectedPomodoros}{" "}
                 {totalSelectedPomodoros === 1 ? "Pomodoro" : "Pomodoros"} (

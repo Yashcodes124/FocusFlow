@@ -33,6 +33,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner, LoadingRows } from "../components/ui/States";
 import { TASKS_CHANGED_EVENT } from "../utils/shortcuts";
 import { EnergyProfileCard } from "../components/analytics/EnergyProfileCard";
+import { ConsistencyGraph } from "../components/analytics/ConsistencyGraph";
 import { DailyCapacityBar } from "../features/calibration/components/DailyCapacityBar";
 import {
   AnimatedNumber,
@@ -41,7 +42,7 @@ import {
   StaggerGroup,
   StaggerItem,
 } from "../components/motion/MotionPrimitives";
-import { FOCUS_EASE, TACTILE_TAP } from "../components/motion/motionTokens";
+import { TACTILE_TAP } from "../components/motion/motionTokens";
 
 const PRIORITY_TEXT: Record<TaskPriority, { label: string; className: string }> =
   {
@@ -50,7 +51,7 @@ const PRIORITY_TEXT: Record<TaskPriority, { label: string; className: string }> 
       label: "Medium",
       className: "text-amber-600 dark:text-amber-400 font-medium",
     },
-    LOW: { label: "Low", className: "text-slate-500 dark:text-slate-400" },
+    LOW: { label: "Low", className: "text-zinc-500 dark:text-zinc-400" },
   };
 
 export function DashboardPage() {
@@ -222,7 +223,7 @@ export function DashboardPage() {
       <ListRowMotion
         key={task.id}
         delay={Math.min(index * 0.035, 0.2)}
-        className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+        className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40"
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <motion.button
@@ -235,10 +236,10 @@ export function DashboardPage() {
                 ? `Mark "${task.title}" incomplete`
                 : `Mark "${task.title}" complete`
             }
-            className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
               completed
                 ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
+                : "border-zinc-300 bg-white hover:border-teal-700 dark:border-zinc-600 dark:bg-zinc-900"
             }`}
           >
             {completed && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -248,13 +249,13 @@ export function DashboardPage() {
             <p
               className={`truncate text-sm font-medium transition-colors ${
                 completed
-                  ? "text-slate-400 line-through dark:text-slate-500"
-                  : "text-slate-900 dark:text-slate-100"
+                  ? "text-zinc-400 line-through dark:text-zinc-500"
+                  : "text-zinc-900 dark:text-zinc-100"
               }`}
             >
               {task.title}
             </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
               <span className={priorityInfo.className}>{priorityInfo.label}</span>
               {task.category && (
                 <>
@@ -294,7 +295,7 @@ export function DashboardPage() {
             whileTap={TACTILE_TAP}
             onClick={() => navigate(`/focus?taskId=${task.id}`)}
             aria-label={`Start focus session for "${task.title}"`}
-            className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+            className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-teal-400"
           >
             <Timer className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Focus</span>
@@ -306,10 +307,6 @@ export function DashboardPage() {
 
   const firstName = user?.name?.split(" ")[0] || "there";
   const overview = summary?.overview;
-  const maxFocusMinutes = Math.max(
-    25,
-    ...(summary?.focusDailyHistory.map((d) => d.focusMinutes) ?? [0]),
-  );
 
   return (
     <div className="space-y-8">
@@ -317,10 +314,10 @@ export function DashboardPage() {
       <ScrollReveal immediate yOffset={10}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               {formatFullDate()}
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-100">
               {getGreeting()}, {firstName}
             </h1>
           </div>
@@ -346,20 +343,20 @@ export function DashboardPage() {
       <section aria-label="Daily overview">
         <StaggerGroup
           immediate
-          className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-800"
+          className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 sm:grid-cols-4 dark:border-zinc-800 dark:bg-zinc-800"
         >
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-slate-900">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               Open tasks
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
               {overview ? (
                 <AnimatedNumber value={overview.openTasksCount} />
               ) : (
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               {overview
                 ? overview.overdueCount > 0
                   ? `${overview.overdueCount} overdue`
@@ -368,29 +365,29 @@ export function DashboardPage() {
             </p>
           </StaggerItem>
 
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-slate-900">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               Completed today
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
               {overview ? (
                 <AnimatedNumber value={overview.completedTodayCount} />
               ) : (
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               {overview
                 ? `${overview.completedTasksTotal} total finished`
                 : "Loading…"}
             </p>
           </StaggerItem>
 
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-slate-900">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               Habits today
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
               {overview ? (
                 <>
                   <AnimatedNumber value={overview.habitsCompletedToday} />/
@@ -400,18 +397,18 @@ export function DashboardPage() {
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               {overview && overview.habitsTotal > 0
                 ? `${Math.round((overview.habitsCompletedToday / overview.habitsTotal) * 100)}% completed`
                 : "No habits tracked yet"}
             </p>
           </StaggerItem>
 
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-slate-900">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               Focus time today
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
               {overview ? (
                 <AnimatedNumber
                   value={overview.todayFocusMinutes}
@@ -421,7 +418,7 @@ export function DashboardPage() {
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               {overview
                 ? `${overview.todayFocusSessions} session${overview.todayFocusSessions === 1 ? "" : "s"} · ${formatMinutesHuman(overview.weeklyFocusMinutes)} this week`
                 : "Loading…"}
@@ -435,7 +432,7 @@ export function DashboardPage() {
         <section aria-label="Quick capture">
           <form
             onSubmit={handleQuickCapture}
-            className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 transition-colors focus-within:border-blue-300 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900 dark:focus-within:border-blue-800"
+            className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3.5 transition-colors focus-within:border-teal-300 sm:flex-row sm:items-center dark:border-zinc-800 dark:bg-zinc-900 dark:focus-within:border-teal-800"
           >
           <label htmlFor="quick-task-input" className="sr-only">
             Quick capture a task
@@ -449,7 +446,7 @@ export function DashboardPage() {
               if (captureError) setCaptureError(null);
             }}
             placeholder="Capture a task for today…"
-            className="min-h-[40px] flex-1 bg-transparent px-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+            className="min-h-[40px] flex-1 bg-transparent px-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
           />
 
           <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
@@ -460,19 +457,19 @@ export function DashboardPage() {
               id="quick-priority"
               value={quickPriority}
               onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
-              className="min-h-[36px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="min-h-[36px] rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             >
               <option value="HIGH">High priority</option>
               <option value="MEDIUM">Medium priority</option>
               <option value="LOW">Low priority</option>
             </select>
 
-            <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">
+            <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
               <input
                 type="checkbox"
                 checked={dueToday}
                 onChange={(e) => setDueToday(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
+                className="h-3.5 w-3.5 rounded border-zinc-300 text-teal-700"
               />
               <span>Due today</span>
             </label>
@@ -496,8 +493,18 @@ export function DashboardPage() {
       </section>
       </ScrollReveal>
 
+      {/* Weekly Focus Consistency & Streak Graph */}
+      <ScrollReveal delay={0.07}>
+        <ConsistencyGraph
+          profile={energyProfile}
+          loading={energyLoading}
+          error={energyError}
+          onRetry={loadEnergyProfile}
+        />
+      </ScrollReveal>
+
       {/* Adaptive Burnout & Energy Pattern Engine */}
-      <ScrollReveal delay={0.08}>
+      <ScrollReveal delay={0.09}>
         <EnergyProfileCard
           profile={energyProfile}
           loading={energyLoading}
@@ -525,12 +532,12 @@ export function DashboardPage() {
                     </h2>
                     <Link
                       to="/tasks?due=overdue"
-                      className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                      className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                     >
                       View all
                     </Link>
                   </div>
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                     <AnimatePresence initial={false}>
                       {summary.overdueTasks.map((task, idx) =>
                         renderTaskRow(task, true, idx),
@@ -546,13 +553,13 @@ export function DashboardPage() {
                 <div className="flex items-center justify-between">
                   <h2
                     id="today-tasks-heading"
-                    className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                    className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
                   >
                     Today&apos;s tasks
                   </h2>
                   <Link
                     to="/tasks"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
                   >
                     <span>All tasks</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -560,7 +567,7 @@ export function DashboardPage() {
                 </div>
 
                 {summary.todayTasks.length > 0 ? (
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                     <AnimatePresence initial={false}>
                       {summary.todayTasks.map((task, idx) =>
                         renderTaskRow(task, false, idx),
@@ -589,11 +596,11 @@ export function DashboardPage() {
                 <section aria-labelledby="upcoming-heading" className="space-y-3">
                   <h2
                     id="upcoming-heading"
-                    className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                    className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
                   >
                     Upcoming &amp; backlog
                   </h2>
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                     <AnimatePresence initial={false}>
                       {[
                         ...summary.upcomingTasks,
@@ -615,13 +622,13 @@ export function DashboardPage() {
                 <div className="flex items-center justify-between">
                   <h2
                     id="habits-heading"
-                    className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                    className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
                   >
                     Daily habits
                   </h2>
                   <Link
                     to="/habits"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
                   >
                     <span>Manage</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -629,7 +636,7 @@ export function DashboardPage() {
                 </div>
 
                 {summary.habits.length > 0 ? (
-                  <StaggerGroup className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  <StaggerGroup className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                     {summary.habits.map((habit) => (
                       <StaggerItem
                         key={habit.id}
@@ -642,7 +649,7 @@ export function DashboardPage() {
                           onClick={() =>
                             handleToggleHabit(habit.id, habit.completedToday)
                           }
-                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                         >
                           {habit.completedToday ? (
                             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
@@ -650,7 +657,7 @@ export function DashboardPage() {
                             </span>
                           ) : (
                             <Circle
-                              className="h-5 w-5 shrink-0 text-slate-300 dark:text-slate-600"
+                              className="h-5 w-5 shrink-0 text-zinc-300 dark:text-zinc-600"
                               aria-hidden="true"
                             />
                           )}
@@ -658,24 +665,24 @@ export function DashboardPage() {
                             <p
                               className={`truncate text-sm font-medium ${
                                 habit.completedToday
-                                  ? "text-slate-500 line-through dark:text-slate-400"
-                                  : "text-slate-900 dark:text-slate-100"
+                                  ? "text-zinc-500 line-through dark:text-zinc-400"
+                                  : "text-zinc-900 dark:text-zinc-100"
                               }`}
                             >
                               {habit.name}
                             </p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
                               {habit.weeklyCompletedCount}/7 days this week
                             </p>
                           </div>
                         </motion.button>
 
-                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium tabular-nums text-zinc-600 dark:text-zinc-300">
                           <Flame
                             className={`h-3.5 w-3.5 ${
                               habit.currentStreak > 0
                                 ? "text-amber-500"
-                                : "text-slate-300 dark:text-slate-600"
+                                : "text-zinc-300 dark:text-zinc-600"
                             }`}
                             aria-hidden="true"
                           />
@@ -697,85 +704,6 @@ export function DashboardPage() {
                     }
                   />
                 )}
-              </section>
-            </ScrollReveal>
-
-            {/* Real 7-Day Focus History */}
-            <ScrollReveal delay={0.05}>
-              <section
-                aria-labelledby="focus-week-heading"
-                className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2
-                      id="focus-week-heading"
-                      className="text-sm font-semibold text-slate-900 dark:text-slate-100"
-                    >
-                      Last 7 days focus time
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Recorded from completed focus sessions
-                    </p>
-                  </div>
-                  <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                    {formatMinutesHuman(summary.overview.weeklyFocusMinutes)}
-                  </span>
-                </div>
-
-                <div className="mt-5 grid grid-cols-7 items-end gap-2">
-                  {summary.focusDailyHistory.map((day, idx) => {
-                    const pct =
-                      day.focusMinutes > 0
-                        ? Math.max(
-                            10,
-                            Math.round(
-                              (day.focusMinutes / maxFocusMinutes) * 100,
-                            ),
-                          )
-                        : 4;
-                    const weekday = new Intl.DateTimeFormat(undefined, {
-                      weekday: "short",
-                      timeZone: "UTC",
-                    }).format(new Date(`${day.date}T12:00:00.000Z`));
-
-                    return (
-                      <div
-                        key={day.date}
-                        className="flex flex-col items-center gap-1.5"
-                        title={`${day.date}: ${day.focusMinutes} minutes (${day.sessions} sessions)`}
-                      >
-                        <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                          {day.focusMinutes > 0 ? `${day.focusMinutes}m` : "0"}
-                        </span>
-                        <div className="flex h-20 w-full items-end rounded-md bg-slate-100 p-1 dark:bg-slate-800">
-                          <motion.div
-                            initial={{ scaleY: 0 }}
-                            whileInView={{ scaleY: 1 }}
-                            viewport={{ once: true, amount: 0.2 }}
-                            transition={{
-                              duration: 0.42,
-                              delay: idx * 0.04,
-                              ease: FOCUS_EASE,
-                            }}
-                            className={`w-full rounded-sm ${
-                              day.focusMinutes > 0
-                                ? "bg-blue-600 dark:bg-blue-500"
-                                : "bg-slate-200 dark:bg-slate-700"
-                            }`}
-                            style={{
-                              height: `${pct}%`,
-                              transformOrigin: "bottom",
-                            }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {weekday}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
               </section>
             </ScrollReveal>
           </div>

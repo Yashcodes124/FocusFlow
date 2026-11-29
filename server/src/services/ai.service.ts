@@ -331,7 +331,7 @@ export async function decomposeTaskGoalService(
         description: subtask.description,
         priority: subtask.priority,
         status: "TODO" as const,
-        color: "#2563EB",
+        color: "#0F766E",
         categoryId: subtask.suggestedCategoryId,
         dueDate: subtask.suggestedDueDate,
         emailReminderOptIn: false,

@@ -12,6 +12,11 @@
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     scroll-behavior: smooth;
+    accent-color: #0f766e;
+  }
+
+  html.dark {
+    accent-color: #14b8a6;
   }
 
   h1,
@@ -27,7 +32,7 @@
   input,
   select,
   textarea {
-    outline-color: #2563eb;
+    outline-color: #0f766e;
   }
 }
 

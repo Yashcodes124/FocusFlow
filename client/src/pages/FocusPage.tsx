@@ -809,14 +809,14 @@ export function FocusPage() {
       ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-300"
       : effectiveSseStatus === "reconnecting"
         ? "border-amber-200/80 bg-amber-50/70 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-300"
-        : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400";
+        : "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400";
 
   const syncDotClass =
     effectiveSseStatus === "connected"
       ? "bg-emerald-500"
       : effectiveSseStatus === "reconnecting"
         ? "bg-amber-500"
-        : "bg-slate-400";
+        : "bg-zinc-400";
 
   const activeContextSnapshot =
     timer.taskId && latestContextSnapshot?.taskId === timer.taskId
@@ -832,10 +832,10 @@ export function FocusPage() {
       <ScrollReveal immediate yOffset={10}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Focus mode
             </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
               Run distraction-free work blocks synced live across tabs and devices.
             </p>
           </div>
@@ -847,7 +847,7 @@ export function FocusPage() {
               onClick={() => setAiBreakdownOpen(true)}
             >
               <Sparkles
-                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                className="h-4 w-4 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               AI Break Down Session
@@ -882,7 +882,7 @@ export function FocusPage() {
             className={`flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
               adaptiveBanner.tone === "warning"
                 ? "border-amber-200 bg-amber-50/80 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100"
-                : "border-blue-200 bg-blue-50/70 text-slate-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-slate-100"
+                : "border-teal-200 bg-teal-50/70 text-zinc-900 dark:border-teal-900/60 dark:bg-teal-950/30 dark:text-zinc-100"
             }`}
           >
             <div className="flex items-start gap-3">
@@ -893,13 +893,13 @@ export function FocusPage() {
                 />
               ) : (
                 <Activity
-                  className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
                   aria-hidden="true"
                 />
               )}
               <div className="min-w-0">
                 <p className="text-sm font-medium">{adaptiveBanner.headline}</p>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">
                   {adaptiveBanner.subtext}
                 </p>
               </div>
@@ -954,14 +954,14 @@ export function FocusPage() {
 
           <section
             aria-label="Focus timer"
-            className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-xl border border-zinc-200 bg-white p-6 sm:p-8 dark:border-zinc-800 dark:bg-zinc-900"
           >
             {/* Timer Header: Mode Tabs + Live Sync Status Pill */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div
                 role="tablist"
                 aria-label="Session mode"
-                className="inline-flex w-full rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
+                className="inline-flex w-full rounded-lg bg-zinc-100 p-1 sm:w-auto dark:bg-zinc-800"
               >
                 {(["FOCUS", "SHORT_BREAK", "LONG_BREAK"] as FocusMode[]).map(
                   (mode) => {
@@ -976,8 +976,8 @@ export function FocusPage() {
                         onClick={() => handleSelectMode(mode)}
                         className={`relative min-h-[36px] flex-1 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
                           active
-                            ? "text-slate-900 dark:text-slate-100"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                            ? "text-zinc-900 dark:text-zinc-100"
+                            : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                         }`}
                       >
                         {active && (
@@ -985,7 +985,7 @@ export function FocusPage() {
                             layoutId="focus-mode-tab-indicator"
                             transition={SPRING_TAB}
                             aria-hidden="true"
-                            className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
+                            className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-zinc-900"
                           />
                         )}
                         <span className="relative z-10">{MODE_LABELS[mode]}</span>
@@ -1012,20 +1012,20 @@ export function FocusPage() {
             <div className="my-10 text-center">
               <p
                 data-testid="focus-clock"
-                className="font-mono text-6xl font-semibold tracking-tight tabular-nums text-slate-900 sm:text-7xl dark:text-slate-100"
+                className="font-mono text-6xl font-semibold tracking-tight tabular-nums text-zinc-900 sm:text-7xl dark:text-zinc-100"
               >
                 {formatTimerClock(remainingSeconds)}
               </p>
-              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+              <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
                 {timer.taskTitle
                   ? `Working on: ${timer.taskTitle}`
                   : "No task or habit linked — optional below"}
               </p>
 
               {/* Thin progress bar */}
-              <div className="mx-auto mt-6 h-1.5 max-w-md overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="mx-auto mt-6 h-1.5 max-w-md overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-500"
+                  className="h-full rounded-full bg-teal-700 transition-all duration-300 dark:bg-teal-600"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -1094,11 +1094,11 @@ export function FocusPage() {
             </div>
 
             {/* Session Configuration */}
-            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3 dark:border-slate-800">
+            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-zinc-200 pt-6 sm:grid-cols-3 dark:border-zinc-800">
               <div className="space-y-1.5">
                 <label
                   htmlFor="focus-task-select"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
                 >
                   Linked task
                 </label>
@@ -1107,7 +1107,7 @@ export function FocusPage() {
                   value={timer.taskId ?? ""}
                   onChange={(e) => handleTaskChange(e.target.value)}
                   disabled={timer.running || Boolean(timer.sessionId)}
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 >
                   <option value="">No task linked</option>
                   {openTasks.map((t) => (
@@ -1121,7 +1121,7 @@ export function FocusPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="focus-habit-select"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
                 >
                   Linked habit
                 </label>
@@ -1130,7 +1130,7 @@ export function FocusPage() {
                   value={selectedHabitId}
                   onChange={(e) => handleHabitChange(e.target.value)}
                   disabled={timer.running || Boolean(timer.sessionId)}
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 >
                   <option value="">No habit linked</option>
                   {habits.map((h) => (
@@ -1144,7 +1144,7 @@ export function FocusPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="focus-duration-input"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
                 >
                   Duration (min)
                 </label>
@@ -1160,7 +1160,7 @@ export function FocusPage() {
                       Number.parseInt(e.target.value, 10) || 25,
                     )
                   }
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm tabular-nums text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 font-mono text-sm tabular-nums text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
               </div>
             </div>
@@ -1212,14 +1212,14 @@ export function FocusPage() {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.2, ease: FOCUS_EASE }}
                 aria-label="AI focus sprint checklist"
-                className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       Session sprint plan
                     </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                       {focusPlan.strategySummary}
                     </p>
                   </div>
@@ -1229,13 +1229,13 @@ export function FocusPage() {
                       setFocusPlan(null);
                       setCompletedSprintIndexes([]);
                     }}
-                    className="cursor-pointer text-xs text-slate-400 hover:text-slate-700"
+                    className="cursor-pointer text-xs text-zinc-400 hover:text-zinc-700"
                   >
                     Clear
                   </button>
                 </div>
 
-                <ul className="mt-3 divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                <ul className="mt-3 divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
                   {focusPlan.steps.map((step, idx) => {
                     const done = completedSprintIndexes.includes(idx);
                     return (
@@ -1257,7 +1257,7 @@ export function FocusPage() {
                           className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors ${
                             done
                               ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"
+                              : "border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
                           }`}
                         >
                           {done && (
@@ -1269,18 +1269,18 @@ export function FocusPage() {
                             <p
                               className={`text-sm font-medium ${
                                 done
-                                  ? "text-slate-400 line-through"
-                                  : "text-slate-900 dark:text-slate-100"
+                                  ? "text-zinc-400 line-through"
+                                  : "text-zinc-900 dark:text-zinc-100"
                               }`}
                             >
                               {step.title}
                             </p>
-                            <span className="font-mono text-xs tabular-nums text-slate-400">
+                            <span className="font-mono text-xs tabular-nums text-zinc-400">
                               {step.estimatedMinutes}m
                             </span>
                           </div>
                           {step.description && (
-                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                               {step.description}
                             </p>
                           )}
@@ -1297,10 +1297,10 @@ export function FocusPage() {
         {/* Right Column: Real Stats & Recent Sessions */}
         <div className="space-y-6 lg:col-span-5">
           <ScrollReveal immediate delay={0.08}>
-            <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+            <div className="grid grid-cols-3 divide-x divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Today</p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Today</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                   {overview ? (
                     <AnimatedNumber
                       value={overview.todayFocusMinutes}
@@ -1312,10 +1312,10 @@ export function FocusPage() {
                 </p>
               </div>
               <div className="p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Sessions
                 </p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                   {overview ? (
                     <AnimatedNumber value={overview.todayCompletedSessions} />
                   ) : (
@@ -1324,10 +1324,10 @@ export function FocusPage() {
                 </p>
               </div>
               <div className="p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   7 days
                 </p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                   {overview ? (
                     <AnimatedNumber
                       value={overview.weeklyFocusMinutes}
@@ -1349,12 +1349,12 @@ export function FocusPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="recent-sessions-heading"
-                  className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+                  className="text-sm font-semibold text-zinc-900 dark:text-zinc-100"
                 >
                   Recent sessions
                 </h2>
                 {energyProfile && energyProfile.totalSessions30d > 0 && (
-                  <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                     Capacity {energyProfile.cognitiveCapacityScore}/100
                   </span>
                 )}
@@ -1368,7 +1368,7 @@ export function FocusPage() {
               ) : (
                 <StaggerGroup
                   immediate
-                  className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+                  className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
                 >
                   {overview.recentSessions.slice(0, 8).map((s) => (
                     <StaggerItem
@@ -1376,10 +1376,10 @@ export function FocusPage() {
                       className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                        <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">
                           {s.taskTitle || MODE_LABELS[s.sessionType]}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
                           {MODE_LABELS[s.sessionType]} ·{" "}
                           {s.state === "ABANDONED"
                             ? "Ended early"
@@ -1390,7 +1390,7 @@ export function FocusPage() {
                                 : "In progress"}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
+                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">
                         {Math.max(1, Math.round(s.actualSeconds / 60))}m
                       </span>
                     </StaggerItem>

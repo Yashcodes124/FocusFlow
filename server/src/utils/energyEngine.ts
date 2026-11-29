@@ -22,6 +22,23 @@ export interface EnergyWindow {
 export type CapacityBand = "CALIBRATING" | "RECOVERY" | "STEADY" | "PEAK";
 export type BurnoutRisk = "LOW" | "MODERATE" | "HIGH";
 
+export interface DailyFocusPoint {
+  date: string;
+  dayLabel: string;
+  focusMinutes: number;
+  focusHours: number;
+  completedSessions: number;
+  active: boolean;
+}
+
+export interface ConsistencyDayCell {
+  date: string;
+  dayLabel: string;
+  focusMinutes: number;
+  completedSessions: number;
+  intensity: 0 | 1 | 2 | 3 | 4;
+}
+
 export interface EnergyProfileResult {
   cognitiveCapacityScore: number;
   capacityBand: CapacityBand;
@@ -39,6 +56,12 @@ export interface EnergyProfileResult {
   recent7dAbandonedRate: number;
   avgFocusDurationMinutes: number;
   focusStreakDays: number;
+  longestStreak30d: number;
+  activeDaysLast7d: number;
+  weeklyFocusHours: number;
+  totalFocusHours30d: number;
+  weeklyFocusSeries: DailyFocusPoint[];
+  consistencyHeatmap28d: ConsistencyDayCell[];
   totalSessions30d: number;
   completedSessions30d: number;
   abandonedSessions30d: number;
@@ -429,6 +452,50 @@ export function buildDeterministicDailyBriefing(
   return parts.join(" ");
 }
 
+function formatShortWeekday(dateKey: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      timeZone: "UTC",
+    }).format(new Date(`${dateKey}T12:00:00.000Z`));
+  } catch {
+    return dateKey.slice(5);
+  }
+}
+
+export function calculateLongestStreakInWindow(
+  activeDateKeys: Iterable<string>,
+  endDateKey: string,
+  windowDays = 30,
+): number {
+  const activeSet = new Set<string>(activeDateKeys);
+  let longest = 0;
+  let current = 0;
+  for (let offset = -(windowDays - 1); offset <= 0; offset++) {
+    const key = addDaysToDateKey(endDateKey, offset);
+    if (activeSet.has(key)) {
+      current += 1;
+      if (current > longest) longest = current;
+    } else {
+      current = 0;
+    }
+  }
+  return longest;
+}
+
+export function computeConsistencyIntensity(
+  focusMinutes: number,
+  maxMinutes: number,
+): 0 | 1 | 2 | 3 | 4 {
+  if (focusMinutes <= 0) return 0;
+  const baseline = Math.max(60, maxMinutes);
+  const ratio = focusMinutes / baseline;
+  if (ratio >= 0.75) return 4;
+  if (ratio >= 0.5) return 3;
+  if (ratio >= 0.25) return 2;
+  return 1;
+}
+
 export function computeEnergyProfile(
   input: ComputeEnergyProfileInput,
 ): EnergyProfileResult {
@@ -452,6 +519,10 @@ export function computeEnergyProfile(
 
   const activeDateKeys = new Set<string>();
   const activeDatesLast7d = new Set<string>();
+  const dailyTotalsMap = new Map<
+    string,
+    { completedSeconds: number; completedSessions: number }
+  >();
   const sevenDaysAgoKey = addDaysToDateKey(todayKey, -6);
 
   let completedSessions30d = 0;
@@ -480,11 +551,21 @@ export function computeEnergyProfile(
     abandonedSessions30d += abandoned;
     totalCompletedSeconds30d += seconds;
 
-    if (completed > 0) {
+    if (completed > 0 || seconds > 0) {
       const dateKey = formatLocalDate(dt, timeZone);
-      activeDateKeys.add(dateKey);
-      if (dateKey >= sevenDaysAgoKey && dateKey <= todayKey) {
-        activeDatesLast7d.add(dateKey);
+      const prev = dailyTotalsMap.get(dateKey) ?? {
+        completedSeconds: 0,
+        completedSessions: 0,
+      };
+      prev.completedSeconds += seconds;
+      prev.completedSessions += completed;
+      dailyTotalsMap.set(dateKey, prev);
+
+      if (completed > 0) {
+        activeDateKeys.add(dateKey);
+        if (dateKey >= sevenDaysAgoKey && dateKey <= todayKey) {
+          activeDatesLast7d.add(dateKey);
+        }
       }
     }
   }
@@ -526,13 +607,69 @@ export function computeEnergyProfile(
   const avgFocusDurationMinutes = Math.round(avgSeconds / 60);
 
   const focusStreakDays = calculateFocusStreakDays(activeDateKeys, todayKey);
+  const longestStreak30d = calculateLongestStreakInWindow(
+    activeDateKeys,
+    todayKey,
+    30,
+  );
+
+  // Build last-7-day chronological focus series
+  const weeklyFocusSeries: DailyFocusPoint[] = [];
+  let weeklySeconds = 0;
+  for (let offset = -6; offset <= 0; offset++) {
+    const dateKey = addDaysToDateKey(todayKey, offset);
+    const entry = dailyTotalsMap.get(dateKey);
+    const secs = entry?.completedSeconds ?? 0;
+    const sessions = entry?.completedSessions ?? 0;
+    const focusMinutes = Math.round(secs / 60);
+    weeklySeconds += secs;
+    weeklyFocusSeries.push({
+      date: dateKey,
+      dayLabel: formatShortWeekday(dateKey),
+      focusMinutes,
+      focusHours: Number((focusMinutes / 60).toFixed(1)),
+      completedSessions: sessions,
+      active: sessions > 0 || focusMinutes > 0,
+    });
+  }
+
+  // Build 28-day (4-week) consistency heatmap
+  const raw28d: Array<{
+    date: string;
+    dayLabel: string;
+    focusMinutes: number;
+    completedSessions: number;
+  }> = [];
+  let max28dMinutes = 0;
+  for (let offset = -27; offset <= 0; offset++) {
+    const dateKey = addDaysToDateKey(todayKey, offset);
+    const entry = dailyTotalsMap.get(dateKey);
+    const focusMinutes = Math.round((entry?.completedSeconds ?? 0) / 60);
+    if (focusMinutes > max28dMinutes) max28dMinutes = focusMinutes;
+    raw28d.push({
+      date: dateKey,
+      dayLabel: formatShortWeekday(dateKey),
+      focusMinutes,
+      completedSessions: entry?.completedSessions ?? 0,
+    });
+  }
+
+  const consistencyHeatmap28d: ConsistencyDayCell[] = raw28d.map((cell) => ({
+    ...cell,
+    intensity: computeConsistencyIntensity(cell.focusMinutes, max28dMinutes),
+  }));
+
+  const weeklyFocusHours = Number((weeklySeconds / 3600).toFixed(1));
+  const totalDeepWorkMinutes30d = Math.round(totalCompletedSeconds30d / 60);
+  const totalFocusHours30d = Number((totalCompletedSeconds30d / 3600).toFixed(1));
+  const activeDaysLast7d = activeDatesLast7d.size;
 
   const cognitiveCapacityScore = computeCognitiveCapacityScore({
     recent7dCompleted: recentCompleted,
     recent7dAbandoned: recentAbandoned,
     avgFocusDurationMinutes,
     focusStreakDays,
-    activeDaysLast7d: activeDatesLast7d.size,
+    activeDaysLast7d,
     totalSessions30d,
     completionRate30d,
   });
@@ -612,10 +749,16 @@ export function computeEnergyProfile(
     recent7dAbandonedRate,
     avgFocusDurationMinutes,
     focusStreakDays,
+    longestStreak30d,
+    activeDaysLast7d,
+    weeklyFocusHours,
+    totalFocusHours30d,
+    weeklyFocusSeries,
+    consistencyHeatmap28d,
     totalSessions30d,
     completedSessions30d,
     abandonedSessions30d,
-    totalDeepWorkMinutes30d: Math.round(totalCompletedSeconds30d / 60),
+    totalDeepWorkMinutes30d,
     hasEnoughData,
     actionableInsight,
   };

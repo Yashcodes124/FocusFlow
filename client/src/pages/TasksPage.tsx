@@ -5,10 +5,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Bell,
+  Calendar,
   CalendarPlus,
   Check,
   Download,
+  ExternalLink,
   Loader2,
+  Mail,
   Paperclip,
   Pencil,
   Plus,
@@ -45,7 +48,11 @@ import {
   triggerBlobDownload,
   validateAttachmentFile,
 } from "../utils/attachments";
-import { TASKS_CHANGED_EVENT } from "../utils/shortcuts";
+import {
+  CATEGORIES_CHANGED_EVENT,
+  TASKS_CHANGED_EVENT,
+} from "../utils/shortcuts";
+import { buildGoogleCalendarEventUrl } from "../utils/googleCalendar";
 import { useToast } from "../context/toastContextValue";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
@@ -72,7 +79,7 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
         seg.matched ? (
           <mark
             key={idx}
-            className="rounded-xs bg-blue-100 px-0.5 text-slate-900 dark:bg-blue-500/30 dark:text-slate-100"
+            className="rounded-xs bg-teal-100 px-0.5 text-zinc-900 dark:bg-teal-600/30 dark:text-zinc-100"
           >
             {seg.text}
           </mark>
@@ -90,7 +97,7 @@ const PRIORITY_STYLES: Record<TaskPriority, { label: string; className: string }
     label: "Medium",
     className: "font-medium text-amber-600 dark:text-amber-400",
   },
-  LOW: { label: "Low", className: "text-slate-500 dark:text-slate-400" },
+  LOW: { label: "Low", className: "text-zinc-500 dark:text-zinc-400" },
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -274,10 +281,20 @@ export function TasksPage() {
     const onOpenAiDecompose = () => {
       setAiModalOpen(true);
     };
+    const onCategoriesChanged = () => {
+      taskService
+        .listCategories()
+        .then((cats) => setCategories(cats))
+        .catch(() => {
+          // Non-fatal category refresh error
+        });
+    };
     window.addEventListener(TASKS_CHANGED_EVENT, onTasksChanged);
+    window.addEventListener(CATEGORIES_CHANGED_EVENT, onCategoriesChanged);
     window.addEventListener("focusflow:open-ai-decompose", onOpenAiDecompose);
     return () => {
       window.removeEventListener(TASKS_CHANGED_EVENT, onTasksChanged);
+      window.removeEventListener(CATEGORIES_CHANGED_EVENT, onCategoriesChanged);
       window.removeEventListener(
         "focusflow:open-ai-decompose",
         onOpenAiDecompose,
@@ -495,10 +512,10 @@ export function TasksPage() {
       <ScrollReveal immediate yOffset={10}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Tasks
             </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
               <span className="font-mono tabular-nums">
                 <AnimatedNumber value={displayedTotal} />
               </span>{" "}
@@ -512,13 +529,13 @@ export function TasksPage() {
               onClick={() => setAiModalOpen(true)}
             >
               <Sparkles
-                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                className="h-4 w-4 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               AI Break Down Goal
               <kbd
                 aria-hidden="true"
-                className="ml-1 hidden rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-[10px] font-normal text-slate-500 lg:inline dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                className="ml-1 hidden rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] font-normal text-zinc-500 lg:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
               >
                 Alt+A
               </kbd>
@@ -555,13 +572,13 @@ export function TasksPage() {
 
       {/* Filter & Search Toolbar */}
       <ScrollReveal immediate delay={0.04}>
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             {/* Status segmented tabs with shared-element gliding indicator */}
             <div
               role="tablist"
               aria-label="Filter by status"
-              className="inline-flex w-full overflow-x-auto rounded-lg bg-slate-100 p-1 sm:w-auto dark:bg-slate-800"
+              className="inline-flex w-full overflow-x-auto rounded-lg bg-zinc-100 p-1 sm:w-auto dark:bg-zinc-800"
             >
               {(
                 [
@@ -584,8 +601,8 @@ export function TasksPage() {
                     }}
                     className={`relative min-h-[34px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                       active
-                        ? "text-slate-900 dark:text-slate-100"
-                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                        ? "text-zinc-900 dark:text-zinc-100"
+                        : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                     }`}
                   >
                     {active && (
@@ -593,7 +610,7 @@ export function TasksPage() {
                         layoutId="tasks-status-tab-indicator"
                         transition={SPRING_TAB}
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
+                        className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-zinc-900"
                       />
                     )}
                     <span className="relative z-10">{tab.label}</span>
@@ -606,12 +623,12 @@ export function TasksPage() {
           <div className="relative w-full md:max-w-sm">
             {isRefreshing && !initialLoading ? (
               <Loader2
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-blue-600 dark:text-blue-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
             ) : (
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
                 aria-hidden="true"
               />
             )}
@@ -636,7 +653,7 @@ export function TasksPage() {
                 }
               }}
               placeholder="Search title or description…"
-              className={`min-h-[38px] w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900 ${
+              className={`min-h-[38px] w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:bg-zinc-900 ${
                 searchQuery ? "pr-9" : "pr-16"
               }`}
             />
@@ -649,14 +666,14 @@ export function TasksPage() {
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : (
               <kbd
                 aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400 lg:inline dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500"
+                className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 lg:inline dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-500"
               >
                 Ctrl+K
               </kbd>
@@ -665,7 +682,7 @@ export function TasksPage() {
         </div>
 
         {/* Secondary filter controls */}
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
           <select
             aria-label="Filter by priority"
             value={priorityFilter}
@@ -673,7 +690,7 @@ export function TasksPage() {
               setPriorityFilter(e.target.value as TaskPriority | "");
               setPage(1);
             }}
-            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             <option value="">All priorities</option>
             <option value="HIGH">High priority</option>
@@ -695,7 +712,7 @@ export function TasksPage() {
               );
               setPage(1);
             }}
-            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             <option value="all">All dates</option>
             <option value="today">Due today</option>
@@ -711,7 +728,7 @@ export function TasksPage() {
               setCategoryFilter(e.target.value);
               setPage(1);
             }}
-            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             <option value="">All categories</option>
             {categories.map((cat) => (
@@ -732,7 +749,7 @@ export function TasksPage() {
               setSortBy(field);
               setSortOrder(order);
             }}
-            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             <option value="createdAt:desc">Newest first</option>
             <option value="dueDate:asc">Due date (soonest)</option>
@@ -744,7 +761,7 @@ export function TasksPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="ml-auto text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                className="ml-auto text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
               >
                 Clear filters
               </button>
@@ -823,7 +840,7 @@ export function TasksPage() {
                   onClick={() => setAiModalOpen(true)}
                 >
                   <Sparkles
-                    className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                    className="h-4 w-4 text-teal-700 dark:text-teal-400"
                     aria-hidden="true"
                   />
                   AI Break Down Goal
@@ -845,7 +862,7 @@ export function TasksPage() {
       ) : (
         <div
           aria-busy={isRefreshing}
-          className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+          className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
         >
           <AnimatePresence initial={false}>
             {visibleTasks.map((task, idx) => {
@@ -861,7 +878,7 @@ export function TasksPage() {
                 <ListRowMotion
                   key={task.id}
                   delay={Math.min(idx * 0.035, 0.25)}
-                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-slate-800/40"
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-zinc-50/80 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-zinc-800/40"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <motion.button
@@ -874,10 +891,10 @@ export function TasksPage() {
                           ? `Mark "${task.title}" incomplete`
                           : `Mark "${task.title}" complete`
                       }
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                         completed
                           ? "border-emerald-600 bg-emerald-600 text-white"
-                          : "border-slate-300 bg-white hover:border-blue-600 dark:border-slate-600 dark:bg-slate-900"
+                          : "border-zinc-300 bg-white hover:border-teal-700 dark:border-zinc-600 dark:bg-zinc-900"
                       }`}
                     >
                       {completed && (
@@ -889,16 +906,16 @@ export function TasksPage() {
                     <div className="flex items-center gap-2">
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: task.color || "#2563EB" }}
+                        style={{ backgroundColor: task.color || "#0F766E" }}
                         aria-hidden="true"
                       />
                       <button
                         type="button"
                         onClick={() => setDetailTask(task)}
-                        className={`truncate text-left text-sm font-medium hover:text-blue-600 focus-visible:outline-none focus-visible:underline dark:hover:text-blue-400 ${
+                        className={`truncate text-left text-sm font-medium hover:text-teal-700 focus-visible:outline-none focus-visible:underline dark:hover:text-teal-400 ${
                           completed
-                            ? "text-slate-400 line-through dark:text-slate-500"
-                            : "text-slate-900 dark:text-slate-100"
+                            ? "text-zinc-400 line-through dark:text-zinc-500"
+                            : "text-zinc-900 dark:text-zinc-100"
                         }`}
                       >
                         <HighlightedText text={task.title} query={searchQuery} />
@@ -912,7 +929,7 @@ export function TasksPage() {
                     </div>
 
                     {descriptionSnippet && (
-                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
                         <HighlightedText
                           text={descriptionSnippet}
                           query={searchQuery}
@@ -920,7 +937,7 @@ export function TasksPage() {
                       </p>
                     )}
 
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                       <span className={pStyle.className}>{pStyle.label}</span>
                       <span aria-hidden="true">·</span>
                       <span>{STATUS_LABELS[task.status]}</span>
@@ -955,7 +972,7 @@ export function TasksPage() {
                       {(task.reminderAt || task.reminderTime) && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-teal-700 dark:text-teal-400">
                             <Bell className="h-3 w-3" aria-hidden="true" />
                             {new Date(
                               task.reminderAt ?? task.reminderTime!,
@@ -965,6 +982,18 @@ export function TasksPage() {
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
+                            {task.emailReminderOptIn && (
+                              <Mail
+                                className="ml-0.5 h-3 w-3 text-teal-700 dark:text-teal-400"
+                                aria-label="Email reminder enabled"
+                              />
+                            )}
+                            {task.calendarReminderOptIn && (
+                              <Calendar
+                                className="h-3 w-3 text-teal-700 dark:text-teal-400"
+                                aria-label="Included in calendar feed"
+                              />
+                            )}
                           </span>
                         </>
                       )}
@@ -1003,7 +1032,7 @@ export function TasksPage() {
                         <>
                           <span aria-hidden="true">·</span>
                           <span
-                            className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-500 dark:text-slate-400"
+                            className="inline-flex items-center gap-1 font-mono tabular-nums text-zinc-500 dark:text-zinc-400"
                             aria-label={`${task.attachments!.length} ${task.attachments!.length === 1 ? "attachment" : "attachments"}`}
                           >
                             <Paperclip
@@ -1026,7 +1055,7 @@ export function TasksPage() {
                       onClick={() => navigate(`/focus?taskId=${task.id}`)}
                       title="Enter Focus Mode"
                       aria-label={`Focus on "${task.title}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-teal-400"
                     >
                       <Timer className="h-4 w-4" aria-hidden="true" />
                     </motion.button>
@@ -1037,7 +1066,7 @@ export function TasksPage() {
                     onClick={() => handleDownloadCalendarInvite(task)}
                     title="Add to Calendar (.ics)"
                     aria-label={`Add "${task.title}" to Calendar (.ics)`}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     <CalendarPlus className="h-4 w-4" aria-hidden="true" />
                   </motion.button>
@@ -1048,7 +1077,7 @@ export function TasksPage() {
                       setFormOpen(true);
                     }}
                     aria-label={`Edit "${task.title}"`}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1057,7 +1086,7 @@ export function TasksPage() {
                     disabled={busyId === task.id}
                     onClick={() => handleDelete(task)}
                     aria-label={`Delete "${task.title}"`}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1071,7 +1100,7 @@ export function TasksPage() {
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-between text-sm text-zinc-600 dark:text-zinc-400">
           <span className="font-mono text-xs tabular-nums">
             Page {page} of {totalPages}
           </span>
@@ -1109,6 +1138,11 @@ export function TasksPage() {
         onSave={handleSaveTask}
         onSaveAndFocus={(savedTask) => navigate(`/focus?taskId=${savedTask.id}`)}
         onAttachmentsChanged={loadTasks}
+        onCategoryCreated={(created) =>
+          setCategories((prev) =>
+            prev.some((c) => c.id === created.id) ? prev : [...prev, created],
+          )
+        }
       />
 
       {/* AI Task Decomposer Modal */}
@@ -1138,7 +1172,7 @@ export function TasksPage() {
       >
         {detailTask && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
               <span className={PRIORITY_STYLES[detailTask.priority].className}>
                 {PRIORITY_STYLES[detailTask.priority].label} priority
               </span>
@@ -1159,11 +1193,11 @@ export function TasksPage() {
             </div>
 
             {detailTask.description ? (
-              <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-300">
+              <p className="whitespace-pre-wrap text-sm leading-6 text-zinc-700 dark:text-zinc-300">
                 {detailTask.description}
               </p>
             ) : (
-              <p className="text-sm italic text-slate-400 dark:text-slate-500">
+              <p className="text-sm italic text-zinc-400 dark:text-zinc-500">
                 No description provided.
               </p>
             )}
@@ -1182,39 +1216,39 @@ export function TasksPage() {
               </div>
             )}
 
-            <dl className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 text-xs dark:border-slate-800">
+            <dl className="grid grid-cols-2 gap-3 border-t border-zinc-200 pt-4 text-xs dark:border-zinc-800">
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">Category</dt>
-                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                <dt className="text-zinc-500 dark:text-zinc-400">Category</dt>
+                <dd className="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
                   {detailTask.category?.name ?? "None"}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">Tags</dt>
-                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                <dt className="text-zinc-500 dark:text-zinc-400">Tags</dt>
+                <dd className="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
                   {detailTask.tags.length > 0
                     ? detailTask.tags.map((t) => `#${t.name}`).join(", ")
                     : "None"}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">Created</dt>
-                <dd className="mt-0.5 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                <dt className="text-zinc-500 dark:text-zinc-400">Created</dt>
+                <dd className="mt-0.5 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
                   {new Date(detailTask.createdAt).toLocaleString()}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">Updated</dt>
-                <dd className="mt-0.5 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                <dt className="text-zinc-500 dark:text-zinc-400">Updated</dt>
+                <dd className="mt-0.5 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
                   {new Date(detailTask.updatedAt).toLocaleString()}
                 </dd>
               </div>
             </dl>
 
             {/* Quick Attachments in Detail Modal */}
-            <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="space-y-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
                   Quick attachments{" "}
                   <span className="font-mono tabular-nums">
                     ({detailTask.attachments?.length ?? 0}/
@@ -1259,11 +1293,11 @@ export function TasksPage() {
                   {detailTask.attachments!.map((att) => (
                     <li
                       key={att.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950/60"
                     >
-                      <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200">
+                      <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-200">
                         {att.fileName}{" "}
-                        <span className="font-mono font-normal text-slate-400">
+                        <span className="font-mono font-normal text-zinc-400">
                           ({formatBytes(att.sizeBytes)})
                         </span>
                       </span>
@@ -1272,7 +1306,7 @@ export function TasksPage() {
                           type="button"
                           onClick={() => handleDetailAttachmentDownload(att)}
                           aria-label={`Download ${att.fileName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                          className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                         >
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1280,7 +1314,7 @@ export function TasksPage() {
                           type="button"
                           onClick={() => handleDetailAttachmentDelete(att)}
                           aria-label={`Remove ${att.fileName}`}
-                          className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1289,13 +1323,13 @@ export function TasksPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-400 dark:text-slate-500">
+                <p className="text-xs text-zinc-400 dark:text-zinc-500">
                   No attachments yet. Add up to 2 small files (max 512 KB each).
                 </p>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
               <Button
                 variant="danger"
                 size="sm"
@@ -1305,13 +1339,37 @@ export function TasksPage() {
                 Delete
               </Button>
               <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={buildGoogleCalendarEventUrl(
+                    {
+                      taskId: detailTask.id,
+                      title: detailTask.title,
+                      description: detailTask.description,
+                      priority: detailTask.priority,
+                      dueDate: detailTask.dueDate,
+                      reminderAt: detailTask.reminderAt,
+                      reminderTime: detailTask.reminderTime,
+                      estimatedMinutes: detailTask.estimatedMinutes,
+                      pitfallsToAvoid: detailTask.pitfallsToAvoid,
+                    },
+                    { appOrigin: window.location.origin },
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="detail-google-cal-link"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-50 whitespace-nowrap dark:border-teal-900/70 dark:bg-zinc-900 dark:text-teal-300 dark:hover:bg-teal-950/50"
+                >
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Google Calendar</span>
+                  <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
+                </a>
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => handleDownloadCalendarInvite(detailTask)}
                 >
                   <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add to Calendar (.ics)
+                  .ics file
                 </Button>
                 {detailTask.status !== "COMPLETED" && (
                   <Button

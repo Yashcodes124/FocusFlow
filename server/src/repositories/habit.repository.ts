@@ -11,6 +11,7 @@ export interface CreateHabitRepoData {
   description?: string | null;
   frequency: "DAILY" | "WEEKLY" | "MONTHLY";
   target: number;
+  estimatedMinutes: number;
   color: string;
   pitfallsToAvoid: string[];
 }
@@ -20,6 +21,7 @@ export interface UpdateHabitRepoData {
   description?: string | null;
   frequency?: "DAILY" | "WEEKLY" | "MONTHLY";
   target?: number;
+  estimatedMinutes?: number;
   color?: string;
   pitfallsToAvoid?: string[];
 }

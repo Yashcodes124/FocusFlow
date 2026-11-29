@@ -25,7 +25,7 @@ export const createCategoryService = (
 ) =>
   createCategory(userId, {
     name: data.name,
-    color: data.color ?? "#2563EB",
+    color: data.color ?? "#0F766E",
   });
 
 export const updateCategoryService = async (

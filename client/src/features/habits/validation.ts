@@ -9,6 +9,11 @@ export const habitFormSchema = z.object({
   description: z.string().max(500, "Description is too long").optional(),
   frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]),
   target: z.coerce.number().int().min(1, "Target must be at least 1").max(31),
+  estimatedMinutes: z.coerce
+    .number()
+    .int()
+    .min(1, "Estimate must be at least 1 min")
+    .max(480, "Max 480 min"),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Select a valid color"),
 });
 

@@ -18,7 +18,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
       <div className="space-y-1.5">
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+          className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
         >
           {label}
         </label>
@@ -27,10 +27,10 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
+          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-teal-500 ${
             error
               ? "border-red-500 dark:border-red-500"
-              : "border-slate-300 dark:border-slate-700"
+              : "border-zinc-300 dark:border-zinc-700"
           } ${className}`}
           {...props}
         />
@@ -43,7 +43,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
             {error}
           </p>
         ) : helperText ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             {helperText}
           </p>
         ) : null}
@@ -66,7 +66,7 @@ export const TextAreaField = React.forwardRef<
     <div className="space-y-1.5">
       <label
         htmlFor={inputId}
-        className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+        className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
       >
         {label}
       </label>
@@ -75,10 +75,10 @@ export const TextAreaField = React.forwardRef<
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}-error` : undefined}
-        className={`block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
+        className={`block w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-teal-500 ${
           error
             ? "border-red-500 dark:border-red-500"
-            : "border-slate-300 dark:border-slate-700"
+            : "border-zinc-300 dark:border-zinc-700"
         } ${className}`}
         {...props}
       />
@@ -91,7 +91,7 @@ export const TextAreaField = React.forwardRef<
           {error}
         </p>
       ) : helperText ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
           {helperText}
         </p>
       ) : null}
@@ -111,7 +111,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
       <div className="space-y-1.5">
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+          className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
         >
           {label}
         </label>
@@ -120,10 +120,10 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:bg-slate-900 dark:text-slate-100 ${
+          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-teal-500 ${
             error
               ? "border-red-500 dark:border-red-500"
-              : "border-slate-300 dark:border-slate-700"
+              : "border-zinc-300 dark:border-zinc-700"
           } ${className}`}
           {...props}
         >
@@ -138,7 +138,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
             {error}
           </p>
         ) : helperText ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             {helperText}
           </p>
         ) : null}

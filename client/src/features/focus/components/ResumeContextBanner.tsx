@@ -62,33 +62,33 @@ export function ResumeContextBanner({
           transition={{ duration: 0.2, ease: FOCUS_EASE }}
           aria-label="Saved task context breadcrumb"
           data-testid="resume-context-banner"
-          className="rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900"
+          className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <BookmarkCheck
-                className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 Resume context
               </h2>
               {taskTitle && (
                 <>
                   <span
-                    className="text-slate-300 dark:text-slate-700"
+                    className="text-zinc-300 dark:text-zinc-700"
                     aria-hidden="true"
                   >
                     ·
                   </span>
-                  <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  <span className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                     {taskTitle}
                   </span>
                 </>
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
               <time
                 dateTime={snapshot.createdAt}
                 className="font-mono tabular-nums"
@@ -101,7 +101,7 @@ export function ResumeContextBanner({
                   href={snapshot.referenceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                  className="inline-flex items-center gap-1 font-medium text-teal-700 transition-colors hover:text-teal-800 hover:underline dark:text-teal-400 dark:hover:text-teal-300"
                 >
                   <span className="max-w-[200px] truncate">
                     {formatLinkLabel(snapshot.referenceUrl)}
@@ -112,20 +112,20 @@ export function ResumeContextBanner({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 dark:border-slate-800">
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-zinc-100 pt-3 sm:grid-cols-2 dark:border-zinc-800">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 Last stopped at
               </p>
-              <p className="mt-0.5 text-sm text-slate-900 dark:text-slate-100">
+              <p className="mt-0.5 text-sm text-zinc-900 dark:text-zinc-100">
                 {snapshot.stoppedAt}
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 Next micro-step
               </p>
-              <p className="mt-0.5 text-sm font-medium text-slate-900 dark:text-slate-100">
+              <p className="mt-0.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
                 {snapshot.nextMicroStep}
               </p>
             </div>

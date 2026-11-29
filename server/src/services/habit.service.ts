@@ -84,7 +84,8 @@ export const createHabitService = async (
     description: data.description ?? null,
     frequency: data.frequency ?? "DAILY",
     target: data.target ?? 1,
-    color: data.color ?? "#2563EB",
+    estimatedMinutes: data.estimatedMinutes ?? 15,
+    color: data.color ?? "#0F766E",
     pitfallsToAvoid: data.pitfallsToAvoid ?? [],
   });
   const todayKey = formatLocalDate(new Date(), timeZone);
@@ -104,6 +105,9 @@ export const updateHabitService = async (
       : {}),
     ...(data.frequency !== undefined ? { frequency: data.frequency } : {}),
     ...(data.target !== undefined ? { target: data.target } : {}),
+    ...(data.estimatedMinutes !== undefined
+      ? { estimatedMinutes: data.estimatedMinutes }
+      : {}),
     ...(data.color !== undefined ? { color: data.color } : {}),
     ...(data.pitfallsToAvoid !== undefined
       ? { pitfallsToAvoid: data.pitfallsToAvoid }

@@ -4,10 +4,10 @@ import { useAuth } from "../context/AuthContext";
 
 function FullPageLoader() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-      <div className="flex items-center gap-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+    <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="flex items-center gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
         <span
-          className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-500"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-teal-700 dark:border-zinc-700 dark:border-t-teal-400"
           aria-hidden="true"
         />
         <span>Loading workspace…</span>

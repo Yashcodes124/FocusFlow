@@ -96,7 +96,7 @@ export const extractTasksFromNoteService = async (
         description: `Extracted from note: ${note.title}`,
         priority: item.priority,
         status: "TODO",
-        color: "#2563EB",
+        color: "#0F766E",
         emailReminderOptIn: false,
         calendarReminderOptIn: false,
         pitfallsToAvoid: [],

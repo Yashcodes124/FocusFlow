@@ -36,8 +36,8 @@ const VARIANT_META: Record<
   },
   info: {
     icon: Info,
-    iconClass: "text-blue-600 dark:text-blue-400",
-    barClass: "bg-blue-600/70 dark:bg-blue-400/70",
+    iconClass: "text-teal-700 dark:text-teal-400",
+    barClass: "bg-teal-700/70 dark:bg-teal-400/70",
     role: "status",
   },
   warning: {
@@ -112,7 +112,7 @@ function ToastCard({
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      className="pointer-events-auto relative overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg shadow-slate-900/5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-black/30"
+      className="pointer-events-auto relative overflow-hidden rounded-xl border border-zinc-200/90 bg-white/95 shadow-lg shadow-zinc-900/5 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/95 dark:shadow-black/30"
     >
       <div className="flex items-start gap-3 px-4 py-3.5">
         <Icon
@@ -121,11 +121,11 @@ function ToastCard({
         />
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium leading-5 text-slate-900 dark:text-slate-100">
+          <p className="text-sm font-medium leading-5 text-zinc-900 dark:text-zinc-100">
             {toast.title}
           </p>
           {toast.description && (
-            <p className="mt-0.5 text-xs leading-4 text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs leading-4 text-zinc-500 dark:text-zinc-400">
               {toast.description}
             </p>
           )}
@@ -136,7 +136,7 @@ function ToastCard({
                 toast.action?.onClick();
                 onDismiss(toast.id);
               }}
-              className="mt-2 inline-flex items-center text-xs font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 dark:text-blue-400 dark:hover:text-blue-300"
+              className="mt-2 inline-flex items-center text-xs font-medium text-teal-700 transition-colors hover:text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 dark:text-teal-400 dark:hover:text-teal-300"
             >
               {toast.action.label}
             </button>
@@ -148,7 +148,7 @@ function ToastCard({
           whileTap={TACTILE_TAP}
           onClick={() => onDismiss(toast.id)}
           aria-label={`Dismiss notification: ${toast.title}`}
-          className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </motion.button>
@@ -158,7 +158,7 @@ function ToastCard({
       {toast.durationMs > 0 && !prefersReduced && (
         <div
           aria-hidden="true"
-          className="h-[2px] w-full bg-slate-100 dark:bg-slate-800/80"
+          className="h-[2px] w-full bg-zinc-100 dark:bg-zinc-800/80"
         >
           <motion.div
             key={`${toast.id}-${toast.createdAt}-${paused ? "paused" : "run"}`}

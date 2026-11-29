@@ -114,23 +114,136 @@ export function getEmailTransport(): EmailTransportLike {
   return cachedTransport;
 }
 
+export function formatPriorityLabel(priority: string): string {
+  switch (priority.toUpperCase()) {
+    case "HIGH":
+      return "High";
+    case "LOW":
+      return "Low";
+    default:
+      return "Medium";
+  }
+}
+
+export function formatReminderSchedule(
+  date: Date | null | undefined,
+  timezone = "UTC",
+): string | null {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone || "UTC",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  }
+}
+
+function formatGoogleCalendarUtcStamp(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${date.getUTCFullYear()}` +
+    `${pad(date.getUTCMonth() + 1)}` +
+    `${pad(date.getUTCDate())}T` +
+    `${pad(date.getUTCHours())}` +
+    `${pad(date.getUTCMinutes())}` +
+    `${pad(date.getUTCSeconds())}Z`
+  );
+}
+
+export function buildGoogleCalendarEventUrl(input: {
+  title: string;
+  description?: string | null;
+  priority?: string;
+  startAt?: Date | null;
+  estimatedMinutes?: number | null;
+  pitfallsToAvoid?: string[];
+  focusUrl?: string;
+}): string {
+  const start =
+    input.startAt && !Number.isNaN(input.startAt.getTime())
+      ? input.startAt
+      : new Date();
+  const durationMinutes =
+    input.estimatedMinutes && input.estimatedMinutes > 0
+      ? Math.min(480, input.estimatedMinutes)
+      : 30;
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+
+  const detailsParts: string[] = [];
+  if (input.priority) {
+    detailsParts.push(`Priority: ${formatPriorityLabel(input.priority)}`);
+  }
+  if (input.description?.trim()) {
+    detailsParts.push(input.description.trim());
+  }
+  if (input.pitfallsToAvoid && input.pitfallsToAvoid.length > 0) {
+    detailsParts.push(
+      `Watch out for:\n${input.pitfallsToAvoid.map((item) => `- ${item}`).join("\n")}`,
+    );
+  }
+  if (input.focusUrl) {
+    detailsParts.push(`Start Focus Session: ${input.focusUrl}`);
+  }
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: input.title.trim() || "FocusFlow Session",
+    dates: `${formatGoogleCalendarUtcStamp(start)}/${formatGoogleCalendarUtcStamp(end)}`,
+  });
+  if (detailsParts.length > 0) {
+    params.set("details", detailsParts.join("\n\n"));
+  }
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export function buildTaskReminderEmail(
   reminder: PendingTaskReminderRecord,
 ): MailPayload {
   const baseUrl = resolveAppBaseUrl();
   const focusUrl = `${baseUrl}/focus?taskId=${encodeURIComponent(reminder.taskId)}`;
+  const scheduledStart = reminder.reminderAt ?? reminder.dueDate ?? new Date();
+  const googleCalUrl = buildGoogleCalendarEventUrl({
+    title: reminder.title,
+    description: reminder.description,
+    priority: reminder.priority,
+    startAt: scheduledStart,
+    estimatedMinutes: reminder.estimatedMinutes,
+    pitfallsToAvoid: reminder.pitfallsToAvoid,
+    focusUrl,
+  });
+
   const safeName = escapeHtml(reminder.userName);
   const safeTitle = escapeHtml(reminder.title);
   const safeDescription = reminder.description
     ? escapeHtml(reminder.description)
     : "";
-  const safePriority = escapeHtml(reminder.priority);
+  const priorityLabel = formatPriorityLabel(reminder.priority);
+  const safePriority = escapeHtml(priorityLabel);
+  const scheduleLabel = formatReminderSchedule(
+    reminder.reminderAt ?? reminder.dueDate,
+    reminder.timezone,
+  );
+  const safeSchedule = scheduleLabel ? escapeHtml(scheduleLabel) : null;
+
+  const metaParts = [`Priority: ${safePriority}`];
+  if (reminder.estimatedMinutes) {
+    metaParts.push(`${reminder.estimatedMinutes} min focus block`);
+  }
+  if (safeSchedule) {
+    metaParts.push(safeSchedule);
+  }
 
   const pitfallsHtml =
     reminder.pitfallsToAvoid.length > 0
-      ? `<div style="margin-top:16px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
-          <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#475569;">Mistakes to avoid</p>
-          <ul style="margin:0;padding-left:18px;font-size:13px;color:#334155;line-height:1.5;">
+      ? `<div style="margin-top:16px;padding:12px 14px;border:1px solid #e4e4e7;border-radius:8px;background:#fafafa;">
+          <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#52525b;">Keep in mind</p>
+          <ul style="margin:0;padding-left:18px;font-size:13px;color:#3f3f46;line-height:1.55;">
             ${reminder.pitfallsToAvoid
               .map((item) => `<li>${escapeHtml(item)}</li>`)
               .join("")}
@@ -139,38 +252,43 @@ export function buildTaskReminderEmail(
       : "";
 
   const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
-      <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#2563eb;letter-spacing:0.04em;">FOCUSFLOW REMINDER</p>
-      <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#0f172a;">${safeTitle}</h1>
-      <p style="margin:0 0 12px;font-size:14px;color:#475569;">Hi ${safeName}, it is time to focus on this task.</p>
-      <p style="margin:0 0 14px;font-size:13px;color:#334155;">
-        <strong>Priority:</strong> ${safePriority}${
-          reminder.estimatedMinutes
-            ? ` &middot; <strong>Estimate:</strong> ${reminder.estimatedMinutes} min`
-            : ""
-        }
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px 24px;color:#18181b;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
+      <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#0f766e;">FocusFlow Reminder</p>
+      <h1 style="margin:0 0 10px;font-size:21px;line-height:1.3;font-weight:600;color:#18181b;">${safeTitle}</h1>
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.55;color:#52525b;">Hi ${safeName}, your scheduled focus block is ready when you are.</p>
+      <p style="margin:0 0 16px;padding:10px 12px;border-radius:8px;background:#f4f4f5;font-size:13px;color:#3f3f46;">
+        ${metaParts.join(" &middot; ")}
       </p>
       ${
         safeDescription
-          ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">${safeDescription}</p>`
+          ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#3f3f46;">${safeDescription}</p>`
           : ""
       }
       ${pitfallsHtml}
-      <div style="margin-top:20px;">
-        <a href="${focusUrl}" style="display:inline-block;padding:10px 18px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600;">Start Focus Session</a>
+      <div style="margin-top:22px;">
+        <a href="${focusUrl}" style="display:inline-block;padding:10px 18px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600;margin-right:8px;">Start Focus Session</a>
+        <a href="${googleCalUrl}" style="display:inline-block;padding:10px 16px;background:#ffffff;color:#0f766e;text-decoration:none;border:1px solid #99f6e4;border-radius:8px;font-size:13px;font-weight:600;">Add to Google Calendar</a>
       </div>
-      <p style="margin:18px 0 0;font-size:12px;color:#64748b;">A calendar invite (.ics) is attached if you want to block this session on your calendar.</p>
+      <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#71717a;">A calendar file (.ics) is also attached for Apple Calendar, Outlook, or any other calendar app.</p>
     </div>
   `.trim();
 
   const text = [
-    `FocusFlow Reminder: ${reminder.title}`,
-    `Priority: ${reminder.priority}`,
-    reminder.description ? `Notes: ${reminder.description}` : "",
+    `Hi ${reminder.userName},`,
+    `It is time to focus on: ${reminder.title}`,
+    [
+      `Priority: ${priorityLabel}`,
+      reminder.estimatedMinutes ? `Estimate: ${reminder.estimatedMinutes} min` : "",
+      scheduleLabel ? `Scheduled: ${scheduleLabel}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+    reminder.description ? `Notes:\n${reminder.description}` : "",
     reminder.pitfallsToAvoid.length > 0
-      ? `Mistakes to avoid:\n${reminder.pitfallsToAvoid.map((p) => `- ${p}`).join("\n")}`
+      ? `Keep in mind:\n${reminder.pitfallsToAvoid.map((p) => `- ${p}`).join("\n")}`
       : "",
     `Start Focus Session: ${focusUrl}`,
+    `Add to Google Calendar: ${googleCalUrl}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -193,7 +311,7 @@ export function buildTaskReminderEmail(
   return {
     from: getFromAddress(),
     to: reminder.userEmail,
-    subject: `[FocusFlow] Reminder: ${reminder.title}`,
+    subject: `Reminder: ${reminder.title}`,
     html,
     text,
     attachments: [
@@ -302,32 +420,47 @@ export async function processDailyMorningBriefings(
 
       const taskListHtml =
         topTasks.length > 0
-          ? `<ul style="margin:12px 0;padding-left:18px;font-size:14px;color:#1e293b;line-height:1.6;">
+          ? `<ul style="margin:12px 0;padding-left:18px;font-size:14px;color:#27272a;line-height:1.65;">
               ${topTasks
                 .map(
                   (t) =>
-                    `<li><strong>${escapeHtml(t.title)}</strong> (${escapeHtml(t.priority)})</li>`,
+                    `<li><strong>${escapeHtml(t.title)}</strong> <span style="color:#71717a;">(${escapeHtml(formatPriorityLabel(t.priority))})</span></li>`,
                 )
                 .join("")}
             </ul>`
-          : `<p style="font-size:14px;color:#475569;">No open tasks yet — a clean slate to plan your top priority.</p>`;
+          : `<p style="font-size:14px;color:#52525b;">No open tasks yet — a clean slate to plan your top priority.</p>`;
+
+      const taskListText =
+        topTasks.length > 0
+          ? topTasks
+              .map(
+                (t) =>
+                  `- ${t.title} (${formatPriorityLabel(t.priority)} priority)`,
+              )
+              .join("\n")
+          : "No open tasks yet — a clean slate for today.";
 
       await transport.sendMail({
         from: getFromAddress(),
         to: candidate.userEmail,
-        subject: `[FocusFlow] Morning Briefing — ${openTasks.length} open ${openTasks.length === 1 ? "task" : "tasks"}`,
+        subject: `Morning Briefing · ${openTasks.length} open ${openTasks.length === 1 ? "task" : "tasks"}`,
         html: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
-            <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#2563eb;">MORNING BRIEFING</p>
-            <h1 style="margin:0 0 10px;font-size:20px;">Good morning, ${safeName}</h1>
-            <p style="margin:0 0 12px;font-size:14px;color:#475569;">Peak focus window: <strong>${safePeak}</strong></p>
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px 24px;color:#18181b;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
+            <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#0f766e;">FocusFlow Morning Briefing</p>
+            <h1 style="margin:0 0 10px;font-size:21px;font-weight:600;color:#18181b;">Good morning, ${safeName}</h1>
+            <p style="margin:0 0 14px;font-size:14px;color:#52525b;">Recommended peak window: <strong style="color:#18181b;">${safePeak}</strong></p>
             ${taskListHtml}
-            <div style="margin-top:18px;">
-              <a href="${baseUrl}/focus" style="display:inline-block;padding:10px 18px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600;">Open Focus Mode</a>
+            <div style="margin-top:20px;">
+              <a href="${baseUrl}/focus" style="display:inline-block;padding:10px 18px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600;">Open Focus Mode</a>
             </div>
           </div>
         `.trim(),
-        text: `Good morning ${candidate.userName}! Peak focus window: ${peakWindowLabel || "Morning deep-work block"}. Open tasks: ${openTasks.length}. Start focusing: ${baseUrl}/focus`,
+        text: [
+          `Good morning, ${candidate.userName}.`,
+          `Recommended peak focus window: ${peakWindowLabel || "Morning deep-work block"}`,
+          `Today's priorities (${openTasks.length} open):\n${taskListText}`,
+          `Open Focus Mode: ${baseUrl}/focus`,
+        ].join("\n\n"),
       });
 
       await markDigestSent(candidate.userId, todayKey);

@@ -23,11 +23,12 @@ export const createHabitSchema = z.object({
   description: z.string().trim().max(500).optional().nullable(),
   frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional().default("DAILY"),
   target: z.number().int().min(1).max(31).optional().default(1),
+  estimatedMinutes: z.number().int().min(1).max(480).optional().default(15),
   color: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color hex")
     .optional()
-    .default("#2563EB"),
+    .default("#0F766E"),
   pitfallsToAvoid: habitPitfallsSchema.optional().default([]),
 });
 
@@ -36,6 +37,7 @@ export const updateHabitSchema = z.object({
   description: z.string().trim().max(500).optional().nullable(),
   frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional(),
   target: z.number().int().min(1).max(31).optional(),
+  estimatedMinutes: z.number().int().min(1).max(480).optional(),
   color: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color hex")

@@ -234,10 +234,10 @@ export function NotesPage() {
       <ScrollReveal immediate yOffset={10}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Notes
             </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
               Capture meeting notes and turn <code className="font-mono text-xs">- [ ]</code> or{" "}
               <code className="font-mono text-xs">TODO:</code> lines into tasks.
             </p>
@@ -249,7 +249,7 @@ export function NotesPage() {
               onClick={() => setAiBreakdownOpen(true)}
             >
               <Sparkles
-                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                className="h-4 w-4 text-teal-700 dark:text-teal-400"
                 aria-hidden="true"
               />
               AI Break Down Note
@@ -285,7 +285,7 @@ export function NotesPage() {
         <ScrollReveal immediate delay={0.04} className="space-y-3 lg:col-span-4">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
               aria-hidden="true"
             />
             <label htmlFor="notes-search" className="sr-only">
@@ -297,12 +297,12 @@ export function NotesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notes…"
-              className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-[40px] w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           {loading ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
               Loading notes…
             </div>
           ) : notes.length === 0 ? (
@@ -316,7 +316,7 @@ export function NotesPage() {
               }
             />
           ) : (
-            <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+            <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
               <AnimatePresence initial={false}>
                 {notes.map((note, idx) => {
                   const active = note.id === selectedId;
@@ -327,7 +327,7 @@ export function NotesPage() {
                       className={`relative flex items-start justify-between gap-2 px-3.5 py-3 transition-colors ${
                         active
                           ? ""
-                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                       }`}
                     >
                       {active && (
@@ -335,7 +335,7 @@ export function NotesPage() {
                           layoutId="notes-active-item-bg"
                           transition={SPRING_TAB}
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-blue-50/75 dark:bg-blue-950/40"
+                          className="pointer-events-none absolute inset-0 bg-teal-50/75 dark:bg-teal-950/40"
                         />
                       )}
                       <button
@@ -346,13 +346,13 @@ export function NotesPage() {
                         }}
                         className="relative z-10 min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none"
                       >
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
                           {note.title}
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                        <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
                           {note.content.trim() || "Empty note"}
                         </p>
-                        <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-400">
+                        <p className="mt-1 font-mono text-[11px] tabular-nums text-zinc-400">
                           {new Date(note.updatedAt).toLocaleDateString()}
                           {note.category ? ` · ${note.category.name}` : ""}
                         </p>
@@ -368,8 +368,8 @@ export function NotesPage() {
                         }
                         className={`relative z-10 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors ${
                           note.isPinned
-                            ? "text-blue-600 dark:text-blue-400"
-                            : "text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                            ? "text-teal-700 dark:text-teal-400"
+                            : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800"
                         }`}
                       >
                         <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -392,7 +392,7 @@ export function NotesPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.2, ease: FOCUS_EASE }}
-                className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+                className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
               >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <label htmlFor="note-title-input" className="sr-only">
@@ -404,7 +404,7 @@ export function NotesPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Note title"
-                  className="flex-1 bg-transparent text-xl font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
+                  className="flex-1 bg-transparent text-xl font-semibold text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100"
                 />
 
                 <div className="flex items-center gap-2">
@@ -412,7 +412,7 @@ export function NotesPage() {
                     aria-label="Note category"
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="min-h-[36px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="min-h-[36px] rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
                   >
                     <option value="">No category</option>
                     {categories.map((cat) => (
@@ -440,10 +440,10 @@ export function NotesPage() {
                 placeholder={
                   "Write notes here…\n\nTip: Lines starting with \"- [ ] \" or \"TODO: \" can be extracted straight into Tasks."
                 }
-                className="w-full resize-y rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-sans text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
+                className="w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 font-sans text-sm leading-6 text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:bg-zinc-900"
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="secondary"
@@ -461,7 +461,7 @@ export function NotesPage() {
                     onClick={() => setAiBreakdownOpen(true)}
                   >
                     <Sparkles
-                      className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                      className="h-4 w-4 text-teal-700 dark:text-teal-400"
                       aria-hidden="true"
                     />
                     AI Break Down Note

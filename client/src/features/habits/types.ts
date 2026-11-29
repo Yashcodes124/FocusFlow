@@ -7,6 +7,7 @@ export interface Habit {
   description: string | null;
   frequency: HabitFrequency;
   target: number;
+  estimatedMinutes: number;
   currentStreak: number;
   bestStreak: number;
   lastCompletedDate: string | null;
@@ -25,6 +26,7 @@ export interface CreateHabitPayload {
   description?: string | null;
   frequency: HabitFrequency;
   target: number;
+  estimatedMinutes?: number;
   color: string;
   pitfallsToAvoid?: string[];
 }

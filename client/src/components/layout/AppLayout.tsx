@@ -210,10 +210,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             key={item.to}
             to={item.to}
             onClick={onNavigate}
-            className={`group relative flex min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`group relative flex min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
               isActive
-                ? "text-blue-700 dark:text-blue-400"
-                : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
+                ? "text-teal-800 dark:text-teal-300"
+                : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
             }`}
           >
             {isActive && (
@@ -221,7 +221,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 layoutId={`nav-active-pill-${layoutScope}`}
                 transition={SPRING_TAB}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-lg bg-blue-50/90 ring-1 ring-blue-200/70 dark:bg-blue-950/60 dark:ring-blue-900/60"
+                className="absolute inset-0 rounded-lg bg-teal-50/90 ring-1 ring-teal-200/80 dark:bg-teal-950/60 dark:ring-teal-900/70"
               />
             )}
             <span className="relative z-10 flex items-center gap-3">
@@ -232,8 +232,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               aria-hidden="true"
               className={`relative z-10 hidden rounded px-1 py-0.5 font-mono text-[10px] transition-colors lg:inline ${
                 chordPending
-                  ? "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300"
-                  : "text-slate-400 opacity-75 group-hover:opacity-100 dark:text-slate-500"
+                  ? "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300"
+                  : "text-zinc-400 opacity-75 group-hover:opacity-100 dark:text-zinc-500"
               }`}
             >
               G {item.chord}
@@ -245,13 +245,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
-        <div className="flex h-16 items-center px-5 border-b border-slate-200 dark:border-slate-800">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 lg:flex">
+        <div className="flex h-16 items-center px-5 border-b border-zinc-200 dark:border-zinc-800">
           <NavLink
             to="/dashboard"
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap dark:text-white"
+            className="text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap dark:text-white"
             style={{ fontFamily: "var(--font-display)" }}
           >
             FocusFlow
@@ -262,17 +262,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {renderNavLinks("desktop")}
         </div>
 
-        <div className="border-t border-slate-200 p-3 space-y-1.5 dark:border-slate-800">
+        <div className="border-t border-zinc-200 p-3 space-y-1.5 dark:border-zinc-800">
           <button
             type="button"
             onClick={() => setShortcutsOpen(true)}
-            className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <span className="flex items-center gap-3">
               <Keyboard className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Shortcuts</span>
             </span>
-            <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+            <kbd className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
               ?
             </kbd>
           </button>
@@ -280,7 +280,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={toggleTheme}
-            className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <span className="flex items-center gap-3">
               {theme === "dark" ? (
@@ -290,17 +290,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               )}
               <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
             </span>
-            <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+            <kbd className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
               Ctrl⇧D
             </kbd>
           </button>
 
           <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-2">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+              <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
                 {user?.name}
               </p>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+              <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                 {user?.email}
               </p>
             </div>
@@ -309,7 +309,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               onClick={handleLogout}
               aria-label="Sign out"
               title="Sign out"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-red-600 transition-colors dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-red-400"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-red-600 transition-colors dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-red-400"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -318,19 +318,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Header (compact 56px, well under 15% mobile sticky cap) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-900 lg:hidden">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
           <NavLink
             to="/dashboard"
-            className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap dark:text-white"
+            className="text-base font-bold tracking-tight text-zinc-900 whitespace-nowrap dark:text-white"
             style={{ fontFamily: "var(--font-display)" }}
           >
             FocusFlow
@@ -339,9 +339,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         <NavLink
           to="/focus"
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 whitespace-nowrap hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >
-          <Timer className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <Timer className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
           <span>Focus</span>
         </NavLink>
       </header>
@@ -360,7 +360,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18, ease: FOCUS_EASE }}
-              className="fixed inset-0 bg-slate-950/45"
+              className="fixed inset-0 bg-zinc-950/45"
               onClick={() => setMobileMenuOpen(false)}
             />
             <motion.div
@@ -368,11 +368,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ duration: 0.24, ease: FOCUS_EASE }}
-              className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-slate-900"
+              className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-zinc-900"
             >
-              <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
+              <div className="flex h-14 items-center justify-between border-b border-zinc-200 px-4 dark:border-zinc-800">
                 <span
-                  className="text-base font-bold tracking-tight text-slate-900 dark:text-white"
+                  className="text-base font-bold tracking-tight text-zinc-900 dark:text-white"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
                   FocusFlow
@@ -381,7 +381,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
-                  className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -391,14 +391,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {renderNavLinks("mobile", () => setMobileMenuOpen(false))}
               </div>
 
-              <div className="border-t border-slate-200 p-3 space-y-2 dark:border-slate-800">
+              <div className="border-t border-zinc-200 p-3 space-y-2 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setShortcutsOpen(true);
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   <Keyboard className="h-4 w-4" aria-hidden="true" />
                   <span>Keyboard shortcuts</span>
@@ -406,7 +406,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   {theme === "dark" ? (
                     <Sun className="h-4 w-4" aria-hidden="true" />
@@ -437,15 +437,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {/* Subtle always-visible keyboard shortcut tip (desktop) */}
           <footer
             aria-label="Keyboard shortcut tips"
-            className="mt-10 hidden items-center justify-between gap-4 border-t border-slate-200/70 pt-3.5 text-xs text-slate-400 lg:flex dark:border-slate-800/70 dark:text-slate-500"
+            className="mt-10 hidden items-center justify-between gap-4 border-t border-zinc-200/70 pt-3.5 text-xs text-zinc-400 lg:flex dark:border-zinc-800/70 dark:text-zinc-500"
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <button
                 type="button"
                 onClick={openQuickTaskModal}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-700 dark:hover:text-slate-300"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
               >
-                <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                   N
                 </kbd>
                 <span>New task</span>
@@ -463,9 +463,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     navigate("/tasks?focusSearch=1");
                   }
                 }}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-700 dark:hover:text-slate-300"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
               >
-                <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                   Ctrl+K
                 </kbd>
                 <span>Search tasks</span>
@@ -481,19 +481,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     navigate("/tasks?aiDecompose=1");
                   }
                 }}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-700 dark:hover:text-slate-300"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
               >
-                <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                   Alt+A
                 </kbd>
                 <span>AI breakdown</span>
               </button>
               <span
                 className={`inline-flex items-center gap-1.5 transition-colors ${
-                  chordPending ? "font-medium text-blue-600 dark:text-blue-400" : ""
+                  chordPending ? "font-medium text-teal-700 dark:text-teal-400" : ""
                 }`}
               >
-                <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                   G
                 </kbd>
                 <span>
@@ -507,9 +507,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setShortcutsOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-slate-700 dark:hover:text-slate-300"
+              className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
             >
-              <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                 ?
               </kbd>
               <span>All shortcuts</span>
@@ -526,6 +526,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         tags={tags}
         onSave={handleGlobalCreateTask}
         onAttachmentsChanged={notifyTasksChanged}
+        onCategoryCreated={(created) =>
+          setCategories((prev) =>
+            prev.some((c) => c.id === created.id) ? prev : [...prev, created],
+          )
+        }
       />
 
       {/* Keyboard Shortcuts Reference Modal (?) */}

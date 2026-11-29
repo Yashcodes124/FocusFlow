@@ -39,7 +39,7 @@ const BAND_META: Record<
   },
   STEADY: {
     label: "Steady pace",
-    textClass: "text-blue-700 dark:text-blue-400",
+    textClass: "text-teal-800 dark:text-teal-400",
   },
   RECOVERY: {
     label: "Recovery advised",
@@ -47,7 +47,7 @@ const BAND_META: Record<
   },
   CALIBRATING: {
     label: "Calibrating",
-    textClass: "text-slate-500 dark:text-slate-400",
+    textClass: "text-zinc-500 dark:text-zinc-400",
   },
 };
 
@@ -146,16 +146,16 @@ export function EnergyProfileCard({
     return (
       <section
         aria-label="Cognitive capacity and energy curve"
-        className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+        className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
-            <div className="h-4 w-56 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-            <div className="h-3 w-72 animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
+            <div className="h-4 w-56 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-3 w-72 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
           </div>
-          <div className="h-10 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="h-10 w-20 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
         </div>
-        <div className="mt-6 h-28 w-full animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/70" />
+        <div className="mt-6 h-28 w-full animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/70" />
       </section>
     );
   }
@@ -175,24 +175,24 @@ export function EnergyProfileCard({
     <section
       aria-labelledby="energy-engine-heading"
       data-testid="energy-profile-card"
-      className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+      className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
     >
       {/* Top Header & Capacity Score */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Activity
-              className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
               aria-hidden="true"
             />
             <h2
               id="energy-engine-heading"
-              className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100"
+              className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
             >
               Cognitive capacity &amp; energy curve
             </h2>
           </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             Last 30 days ·{" "}
             <span className="font-mono tabular-nums">
               {profile.completedSessions30d}
@@ -211,17 +211,17 @@ export function EnergyProfileCard({
 
         <div className="flex items-baseline gap-2.5 sm:text-right">
           <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Capacity score
             </p>
             <div className="mt-0.5 flex items-baseline gap-1 sm:justify-end">
               <span
                 data-testid="cognitive-capacity-score"
-                className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-slate-100"
+                className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-100"
               >
                 <AnimatedNumber value={profile.cognitiveCapacityScore} />
               </span>
-              <span className="font-mono text-xs tabular-nums text-slate-400">
+              <span className="font-mono text-xs tabular-nums text-zinc-400">
                 /100
               </span>
             </div>
@@ -234,18 +234,18 @@ export function EnergyProfileCard({
       </div>
 
       {/* Key Metrics Strip (Hairline Divided, Zero Nested Cards) */}
-      <div className="mt-5 grid grid-cols-1 gap-4 border-y border-slate-200/80 py-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-slate-200/80 dark:border-slate-800 dark:sm:divide-slate-800">
+      <div className="mt-5 grid grid-cols-1 gap-4 border-y border-zinc-200/80 py-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-zinc-200/80 dark:border-zinc-800 dark:sm:divide-zinc-800">
         <div className="sm:pr-5">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Peak window
           </p>
           <p
             data-testid="energy-peak-window"
-            className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-100"
           >
             {profile.peakWindow ? profile.peakWindow.label : "Calibrating"}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             {profile.peakWindow
               ? `${profile.peakWindow.completionRate}% completion · ${profile.peakWindow.deepWorkMinutes}m deep work`
               : "Log sessions to map your peak"}
@@ -253,16 +253,16 @@ export function EnergyProfileCard({
         </div>
 
         <div className="sm:px-5">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Slump window
           </p>
           <p
             data-testid="energy-slump-window"
-            className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100"
+            className="mt-1 font-mono text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-100"
           >
             {profile.slumpWindow ? profile.slumpWindow.label : "None detected"}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             {profile.slumpWindow
               ? `${profile.slumpWindow.completionRate}% completion · ${profile.slumpWindow.sessions} session${profile.slumpWindow.sessions === 1 ? "" : "s"}`
               : "Consistent completion across hours"}
@@ -271,21 +271,21 @@ export function EnergyProfileCard({
 
         <div className="flex items-start justify-between gap-2 sm:pl-5">
           <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Recommended preset
             </p>
             <p
               data-testid="energy-recommended-preset"
-              className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100"
+              className="mt-1 font-mono text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-100"
             >
               {profile.recommendedSessionLength}m{" "}
-              <span className="font-sans font-normal text-slate-500 dark:text-slate-400">
+              <span className="font-sans font-normal text-zinc-500 dark:text-zinc-400">
                 {profile.recommendedSessionLength === 50
                   ? "deep work"
                   : "micro-sprint"}
               </span>
             </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
               7d rate:{" "}
               <span className="font-mono tabular-nums">
                 {profile.recent7dCompletionRate}%
@@ -302,7 +302,7 @@ export function EnergyProfileCard({
               navigate(`/focus?preset=${profile.recommendedSessionLength}`)
             }
             aria-label={`Apply ${profile.recommendedSessionLength} minute preset in Focus mode`}
-            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 whitespace-nowrap dark:text-blue-400 dark:hover:bg-blue-950/50"
+            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-teal-700 transition-colors hover:bg-teal-50 whitespace-nowrap dark:text-teal-400 dark:hover:bg-teal-950/50"
           >
             <span>Apply</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -312,12 +312,12 @@ export function EnergyProfileCard({
 
       {/* Interactive 24-Hour Energy Curve Visualization */}
       {isEmpty ? (
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-950/40">
+        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-lg border border-dashed border-zinc-200 bg-zinc-50/70 p-4 sm:flex-row sm:items-center dark:border-zinc-800 dark:bg-zinc-950/40">
           <div>
-            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+            <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
               No focus history recorded yet
             </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
               {profile.actionableInsight}
             </p>
           </div>
@@ -334,19 +334,19 @@ export function EnergyProfileCard({
         <div className="mt-5 space-y-3">
           {/* Interactive Hover Readout */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-medium text-zinc-700 dark:text-zinc-300">
               24-hour completion &amp; focus curve
             </span>
             {activeBucket && (
               <span
                 data-testid="energy-hour-readout"
-                className="font-mono tabular-nums text-slate-500 dark:text-slate-400"
+                className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400"
               >
                 {formatHourShort(activeBucket.hour)}–
                 {formatHourShort((activeBucket.hour + 1) % 24)} ·{" "}
                 {activeBucket.totalSessions > 0 ? (
                   <>
-                    <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                    <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
                       {activeBucket.completionRate}%
                     </strong>{" "}
                     ({activeBucket.completedSessions}/{activeBucket.totalSessions}) ·{" "}
@@ -370,8 +370,8 @@ export function EnergyProfileCard({
             >
               <defs>
                 <linearGradient id="energyAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2563EB" stopOpacity="0.10" />
-                  <stop offset="100%" stopColor="#2563EB" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#0F766E" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#0F766E" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
               {areaMetrics.areaPath && (
@@ -381,8 +381,8 @@ export function EnergyProfileCard({
                 <path
                   d={areaMetrics.linePath}
                   fill="none"
-                  stroke="#2563EB"
-                  strokeOpacity="0.3"
+                  stroke="#0F766E"
+                  strokeOpacity="0.38"
                   strokeWidth="1.25"
                 />
               )}
@@ -411,14 +411,14 @@ export function EnergyProfileCard({
                         ),
                       );
 
-                let barColor = "bg-slate-200/80 dark:bg-slate-800";
+                let barColor = "bg-zinc-200/80 dark:bg-zinc-800";
                 if (bucket.totalSessions > 0) {
                   if (isPeak) {
-                    barColor = "bg-blue-600 dark:bg-blue-500";
+                    barColor = "bg-teal-700 dark:bg-teal-600";
                   } else if (isSlump) {
                     barColor = "bg-amber-500/85 dark:bg-amber-500/80";
                   } else {
-                    barColor = "bg-slate-400/80 dark:bg-slate-500";
+                    barColor = "bg-zinc-400/80 dark:bg-zinc-500";
                   }
                 }
 
@@ -435,7 +435,7 @@ export function EnergyProfileCard({
                         ? `${bucket.completionRate}% completion, ${bucket.deepWorkMinutes} minutes deep work`
                         : "no sessions"
                     }`}
-                    className="group relative flex h-full flex-col justify-end rounded-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600"
+                    className="group relative flex h-full flex-col justify-end rounded-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-teal-600"
                   >
                     <motion.span
                       initial={{ scaleY: 0 }}
@@ -451,14 +451,14 @@ export function EnergyProfileCard({
                       }}
                       className={`block w-full rounded-t-[3px] transition-opacity ${barColor} ${
                         isSelected
-                          ? "opacity-100 ring-1 ring-slate-900/20 dark:ring-white/30"
+                          ? "opacity-100 ring-1 ring-zinc-900/20 dark:ring-white/30"
                           : "opacity-85 group-hover:opacity-100"
                       }`}
                     />
                     {isNow && (
                       <span
                         aria-hidden="true"
-                        className="absolute -bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-slate-900 dark:bg-slate-100"
+                        className="absolute -bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-zinc-900 dark:bg-zinc-100"
                       />
                     )}
                   </button>
@@ -467,7 +467,7 @@ export function EnergyProfileCard({
             </div>
 
             {/* Clean X-Axis Hour Labels */}
-            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500">
+            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-zinc-400 dark:text-zinc-500">
               <span>00:00</span>
               <span>06:00</span>
               <span>12:00</span>
@@ -477,9 +477,9 @@ export function EnergyProfileCard({
           </div>
 
           {/* Unboxed Quiet Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-xs bg-blue-600" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-xs bg-teal-700" aria-hidden="true" />
               Peak window
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -487,11 +487,11 @@ export function EnergyProfileCard({
               Slump window
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-xs bg-slate-400" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-xs bg-zinc-400" aria-hidden="true" />
               Other active hours
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-slate-100" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-full bg-zinc-900 dark:bg-zinc-100" aria-hidden="true" />
               Current hour ({formatHourShort(profile.currentHour)})
             </span>
           </div>
@@ -499,8 +499,8 @@ export function EnergyProfileCard({
       )}
 
       {/* Actionable Insight & Optional Daily Briefing */}
-      <div className="mt-5 flex flex-col gap-3 border-t border-slate-200/80 pt-4 sm:flex-row sm:items-start sm:justify-between dark:border-slate-800">
-        <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
+      <div className="mt-5 flex flex-col gap-3 border-t border-zinc-200/80 pt-4 sm:flex-row sm:items-start sm:justify-between dark:border-zinc-800">
+        <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-300">
           {profile.actionableInsight}
         </p>
 
@@ -544,9 +544,9 @@ export function EnergyProfileCard({
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: FOCUS_EASE }}
             data-testid="daily-briefing-panel"
-            className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs leading-5 text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300"
+            className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50/80 px-4 py-3 text-xs leading-5 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300"
           >
-            <p className="font-medium text-slate-900 dark:text-slate-100">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100">
               Daily energy briefing
             </p>
             <p className="mt-1">{briefing.briefing}</p>

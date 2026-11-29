@@ -70,11 +70,22 @@ describe("Email Reminder & Morning Briefing Scheduler (mocked nodemailer)", () =
 
     const sentPayload = sendMail.mock.calls[0]![0];
     expect(sentPayload.to).toBe("alex@example.com");
+    expect(sentPayload.subject).toBe(
+      'Reminder: Ship <script>alert("xss")</script> Release',
+    );
     expect(sentPayload.html).not.toContain("<script>");
     expect(sentPayload.html).toContain(
       escapeHtml('Ship <script>alert("xss")</script> Release'),
     );
+    expect(sentPayload.html).toContain("Priority: High");
     expect(sentPayload.html).toContain("/focus?taskId=task-001");
+    expect(sentPayload.html).toContain(
+      "https://calendar.google.com/calendar/render?",
+    );
+    expect(sentPayload.text).toContain("Priority: High");
+    expect(sentPayload.text).toContain(
+      "https://calendar.google.com/calendar/render?",
+    );
     expect(sentPayload.attachments).toHaveLength(1);
     expect(sentPayload.attachments![0]!.filename).toBe("focusflow-task.ics");
     expect(sentPayload.attachments![0]!.content).toContain("BEGIN:VALARM");

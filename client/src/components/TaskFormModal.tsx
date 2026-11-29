@@ -4,9 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
+  Calendar,
   CalendarPlus,
   Download,
+  ExternalLink,
+  FolderPlus,
+  Mail,
   Paperclip,
+  Plus,
   ShieldCheck,
   Timer,
   X,
@@ -24,6 +29,8 @@ import type {
 } from "../features/tasks/types";
 import { taskService } from "../features/tasks/services/taskService";
 import { formatDateInputValue } from "../utils/dates";
+import { buildGoogleCalendarEventUrl } from "../utils/googleCalendar";
+import { notifyCategoriesChanged } from "../utils/shortcuts";
 import {
   ATTACHMENT_ACCEPT,
   formatBytes,
@@ -42,12 +49,21 @@ import { useToast } from "../context/toastContextValue";
 import { FOCUS_EASE, TACTILE_TAP } from "./motion/motionTokens";
 
 const TASK_COLORS = [
-  { hex: "#2563EB", label: "Blue" },
-  { hex: "#0D9488", label: "Teal" },
-  { hex: "#16A34A", label: "Green" },
+  { hex: "#0F766E", label: "Pine Teal" },
+  { hex: "#16A34A", label: "Emerald" },
   { hex: "#D97706", label: "Amber" },
-  { hex: "#DC2626", label: "Red" },
-  { hex: "#475569", label: "Slate" },
+  { hex: "#DC2626", label: "Crimson" },
+  { hex: "#6D28D9", label: "Plum" },
+  { hex: "#3F3F46", label: "Obsidian" },
+];
+
+const CATEGORY_SWATCHES = [
+  "#0F766E",
+  "#16A34A",
+  "#D97706",
+  "#DC2626",
+  "#6D28D9",
+  "#3F3F46",
 ];
 
 function toDateTimeLocalValue(iso: string | null | undefined): string {
@@ -99,6 +115,7 @@ interface TaskFormModalProps {
   ) => Promise<Task | void>;
   onSaveAndFocus?: (savedTask: Task) => void;
   onAttachmentsChanged?: () => Promise<void> | void;
+  onCategoryCreated?: (category: Category) => void;
 }
 
 interface PendingAttachment {
@@ -115,6 +132,7 @@ export function TaskFormModal({
   onSave,
   onSaveAndFocus,
   onAttachmentsChanged,
+  onCategoryCreated,
 }: TaskFormModalProps) {
   return (
     <Modal
@@ -138,6 +156,7 @@ export function TaskFormModal({
           onSave={onSave}
           onSaveAndFocus={onSaveAndFocus}
           onAttachmentsChanged={onAttachmentsChanged}
+          onCategoryCreated={onCategoryCreated}
         />
       ) : null}
     </Modal>
@@ -152,9 +171,21 @@ function TaskFormBody({
   onSave,
   onSaveAndFocus,
   onAttachmentsChanged,
+  onCategoryCreated,
 }: Omit<TaskFormModalProps, "open">) {
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [localCreatedCategories, setLocalCreatedCategories] = useState<
+    Category[]
+  >([]);
+  const [creatingCategoryOpen, setCreatingCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryColor, setNewCategoryColor] = useState(CATEGORY_SWATCHES[0]!);
+  const [creatingCategoryBusy, setCreatingCategoryBusy] = useState(false);
+  const [inlineCategoryError, setInlineCategoryError] = useState<string | null>(
+    null,
+  );
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
     () => task?.tags.map((t) => t.id) ?? [],
@@ -183,6 +214,13 @@ function TaskFormBody({
   >(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const mergedCategories = [
+    ...categories,
+    ...localCreatedCategories.filter(
+      (localCat) => !categories.some((existing) => existing.id === localCat.id),
+    ),
+  ];
+
   const {
     register,
     handleSubmit,
@@ -197,7 +235,7 @@ function TaskFormBody({
           description: task.description ?? "",
           priority: task.priority,
           status: task.status,
-          color: task.color || "#2563EB",
+          color: task.color || "#0F766E",
           dueDate: formatDateInputValue(task.dueDate),
           reminderAt: toDateTimeLocalValue(task.reminderAt ?? task.reminderTime),
           categoryId: task.categoryId ?? "",
@@ -211,7 +249,7 @@ function TaskFormBody({
           description: "",
           priority: "MEDIUM",
           status: "TODO",
-          color: "#2563EB",
+          color: "#0F766E",
           dueDate: "",
           reminderAt: "",
           categoryId: "",
@@ -220,9 +258,13 @@ function TaskFormBody({
         },
   });
 
+  const watchedTitle = useWatch({ control, name: "title" });
+  const watchedDescription = useWatch({ control, name: "description" });
+  const watchedPriority = useWatch({ control, name: "priority" });
   const selectedColor = useWatch({ control, name: "color" });
   const watchedDueDate = useWatch({ control, name: "dueDate" });
   const watchedReminderAt = useWatch({ control, name: "reminderAt" });
+  const watchedEstimatedMinutes = useWatch({ control, name: "estimatedMinutes" });
 
   const hasReminderDate = Boolean(watchedReminderAt?.trim());
   const needsReminderPermission =
@@ -230,6 +272,25 @@ function TaskFormBody({
     !emailReminderOptIn &&
     !calendarReminderOptIn &&
     !permissionDismissed;
+
+  const googleCalendarUrl = buildGoogleCalendarEventUrl(
+    {
+      taskId: task?.id,
+      title: watchedTitle || task?.title || "FocusFlow Session",
+      description: watchedDescription || task?.description,
+      priority: watchedPriority || task?.priority,
+      dueDate: watchedDueDate || null,
+      reminderAt: watchedReminderAt || null,
+      estimatedMinutes: watchedEstimatedMinutes
+        ? Number.parseInt(watchedEstimatedMinutes, 10)
+        : task?.estimatedMinutes,
+      pitfallsToAvoid,
+    },
+    {
+      appOrigin:
+        typeof window !== "undefined" ? window.location.origin : undefined,
+    },
+  );
 
   const totalAttachments =
     existingAttachments.length + pendingAttachments.length;
@@ -248,6 +309,37 @@ function TaskFormBody({
     const formatted = buildPresetDateTimeLocal(preset, watchedDueDate);
     setValue("reminderAt", formatted, { shouldDirty: true });
     setPermissionDismissed(false);
+  };
+
+  const handleCreateInlineCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      setInlineCategoryError("Enter a category name.");
+      return;
+    }
+    setInlineCategoryError(null);
+    setCreatingCategoryBusy(true);
+    try {
+      const created = await taskService.createCategory(
+        trimmed,
+        newCategoryColor,
+      );
+      setLocalCreatedCategories((prev) => [...prev, created]);
+      setValue("categoryId", created.id, { shouldDirty: true });
+      setNewCategoryName("");
+      setCreatingCategoryOpen(false);
+      onCategoryCreated?.(created);
+      notifyCategoriesChanged();
+      toast.success("Category created", {
+        description: `"${created.name}" selected for this task.`,
+      });
+    } catch (err) {
+      setInlineCategoryError(
+        extractApiErrorMessage(err, "Could not create category."),
+      );
+    } finally {
+      setCreatingCategoryBusy(false);
+    }
   };
 
   const handleDownloadIcs = async () => {
@@ -366,6 +458,11 @@ function TaskFormBody({
       reminderIso = parsedReminder.toISOString();
     }
 
+    const derivedPomodoros =
+      parsedMinutes !== null
+        ? Math.max(1, Math.min(20, Math.round(parsedMinutes / 25)))
+        : undefined;
+
     try {
       const savedTask = await onSave(
         {
@@ -373,7 +470,7 @@ function TaskFormBody({
           description: values.description?.trim() || null,
           priority: values.priority,
           status: values.status,
-          color: values.color || "#2563EB",
+          color: values.color || "#0F766E",
           dueDate: values.dueDate ? values.dueDate : null,
           reminderAt: reminderIso,
           emailReminderOptIn: reminderIso ? emailReminderOptIn : false,
@@ -381,6 +478,9 @@ function TaskFormBody({
           pitfallsToAvoid,
           categoryId: values.categoryId || null,
           estimatedMinutes: parsedMinutes,
+          ...(derivedPomodoros !== undefined
+            ? { estimatedPomodoros: derivedPomodoros }
+            : {}),
           isImportant: Boolean(values.isImportant),
           tagIds: selectedTagIds,
         },
@@ -435,7 +535,7 @@ function TaskFormBody({
 
       {/* Task Color Picker */}
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">
+        <legend className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
           Task color
         </legend>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -451,7 +551,7 @@ function TaskFormBody({
                 aria-pressed={active}
                 className={`h-7 w-7 cursor-pointer rounded-full transition-transform ${
                   active
-                    ? "ring-2 ring-slate-900 ring-offset-2 dark:ring-slate-100 dark:ring-offset-slate-900"
+                    ? "ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-900"
                     : "hover:scale-105"
                 }`}
                 style={{ backgroundColor: swatch.hex }}
@@ -503,24 +603,40 @@ function TaskFormBody({
       </div>
 
       {/* Optional Smart Reminder & Calendar Controls */}
-      <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
+      <div className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/80 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">
-            <Bell className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+            <Bell
+              className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400"
+              aria-hidden="true"
+            />
             <span>Reminders &amp; calendar (optional)</span>
           </div>
-          {task && (
-            <motion.button
-              type="button"
-              whileTap={TACTILE_TAP}
-              disabled={downloadingIcs}
-              onClick={handleDownloadIcs}
-              className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          <div className="flex flex-wrap items-center gap-1.5">
+            <a
+              href={googleCalendarUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="task-form-google-cal-link"
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-teal-200 bg-white px-2.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-50 whitespace-nowrap dark:border-teal-900/70 dark:bg-zinc-900 dark:text-teal-300 dark:hover:bg-teal-950/50"
             >
-              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add to Calendar (.ics)
-            </motion.button>
-          )}
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Google Calendar</span>
+              <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
+            </a>
+            {task && (
+              <motion.button
+                type="button"
+                whileTap={TACTILE_TAP}
+                disabled={downloadingIcs}
+                onClick={handleDownloadIcs}
+                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 whitespace-nowrap dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>.ics file</span>
+              </motion.button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -536,7 +652,7 @@ function TaskFormBody({
               type="button"
               whileTap={TACTILE_TAP}
               onClick={() => applyReminderPreset(preset.id)}
-              className="cursor-pointer rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="cursor-pointer rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:border-teal-400 hover:text-teal-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-teal-700 dark:hover:text-teal-300"
             >
               {preset.label}
             </motion.button>
@@ -550,7 +666,7 @@ function TaskFormBody({
                 setCalendarReminderOptIn(false);
                 setPermissionDismissed(false);
               }}
-              className="cursor-pointer px-2 py-1 text-xs text-slate-500 hover:text-red-600"
+              className="cursor-pointer px-2 py-1 text-xs text-zinc-500 hover:text-red-600"
             >
               Clear
             </button>
@@ -565,7 +681,7 @@ function TaskFormBody({
         />
 
         {/* Explicit opt-in toggles for Email & Calendar reminders */}
-        <div className="flex flex-wrap items-center gap-4 pt-0.5 text-xs text-slate-700 dark:text-slate-300">
+        <div className="flex flex-wrap items-center gap-4 pt-0.5 text-xs text-zinc-700 dark:text-zinc-300">
           <label className="inline-flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
@@ -576,9 +692,13 @@ function TaskFormBody({
                   applyReminderPreset("15m");
                 }
               }}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              className="h-4 w-4 rounded border-zinc-300 text-teal-700 focus:ring-teal-600"
             />
-            <span>Send email reminder (optional)</span>
+            <Mail
+              className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400"
+              aria-hidden="true"
+            />
+            <span>Send email reminder</span>
           </label>
           <label className="inline-flex cursor-pointer items-center gap-2">
             <input
@@ -590,9 +710,13 @@ function TaskFormBody({
                   applyReminderPreset("15m");
                 }
               }}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              className="h-4 w-4 rounded border-zinc-300 text-teal-700 focus:ring-teal-600"
             />
-            <span>Include in calendar reminder feed</span>
+            <Calendar
+              className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400"
+              aria-hidden="true"
+            />
+            <span>Include in calendar feed</span>
           </label>
         </div>
 
@@ -606,15 +730,15 @@ function TaskFormBody({
               transition={{ duration: 0.18, ease: FOCUS_EASE }}
               role="region"
               aria-label="Reminder delivery permission"
-              className="space-y-2 rounded-lg border border-blue-200 bg-white p-3 text-xs text-slate-700 dark:border-blue-900/60 dark:bg-slate-900 dark:text-slate-200"
+              className="space-y-2 rounded-lg border border-teal-200 bg-white p-3 text-xs text-zinc-700 dark:border-teal-900/60 dark:bg-zinc-900 dark:text-zinc-200"
             >
               <div className="flex items-start gap-2">
                 <ShieldCheck
-                  className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
                   aria-hidden="true"
                 />
                 <p>
-                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                  <span className="font-medium text-zinc-900 dark:text-zinc-100">
                     Permission to send reminders?
                   </span>{" "}
                   Reminders are strictly opt-in. Choose whether FocusFlow may send
@@ -629,7 +753,7 @@ function TaskFormBody({
                     setEmailReminderOptIn(true);
                     setCalendarReminderOptIn(true);
                   }}
-                  className="cursor-pointer rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                  className="cursor-pointer rounded-md bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                 >
                   Allow email &amp; calendar
                 </motion.button>
@@ -639,14 +763,14 @@ function TaskFormBody({
                   onClick={() => {
                     setEmailReminderOptIn(true);
                   }}
-                  className="cursor-pointer rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="cursor-pointer rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
                 >
                   Email only
                 </motion.button>
                 <button
                   type="button"
                   onClick={() => setPermissionDismissed(true)}
-                  className="cursor-pointer px-2 py-1 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                  className="cursor-pointer px-2 py-1 text-xs text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
                 >
                   No thanks, keep silent
                 </button>
@@ -663,22 +787,128 @@ function TaskFormBody({
         placeholder="e.g. Getting pulled into Slack before finishing the first draft…"
       />
 
-      <SelectField
-        label="Category (optional)"
-        error={errors.categoryId?.message}
-        {...register("categoryId")}
-      >
-        <option value="">No category</option>
-        {categories.map((cat) => (
-          <option key={cat.id} value={cat.id}>
-            {cat.name}
-          </option>
-        ))}
-      </SelectField>
+      {/* Category Picker + Inline Category Creator */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
+            Category (optional)
+          </span>
+          <button
+            type="button"
+            data-testid="toggle-inline-category-btn"
+            onClick={() => {
+              setCreatingCategoryOpen((prev) => !prev);
+              setInlineCategoryError(null);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+          >
+            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{creatingCategoryOpen ? "Cancel" : "New category"}</span>
+          </button>
+        </div>
+
+        <select
+          aria-label="Category (optional)"
+          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-teal-500 ${
+            errors.categoryId
+              ? "border-red-500 dark:border-red-500"
+              : "border-zinc-300 dark:border-zinc-700"
+          }`}
+          {...register("categoryId")}
+        >
+          <option value="">No category</option>
+          {mergedCategories.map((cat) => (
+            <option key={cat.id} value={cat.id}>
+              {cat.name}
+            </option>
+          ))}
+        </select>
+        {errors.categoryId?.message && (
+          <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+            {errors.categoryId.message}
+          </p>
+        )}
+
+        <AnimatePresence initial={false}>
+          {creatingCategoryOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: FOCUS_EASE }}
+              className="space-y-2.5 rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 dark:border-zinc-800 dark:bg-zinc-950/70"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <label htmlFor="inline-category-name" className="sr-only">
+                  New category name
+                </label>
+                <input
+                  id="inline-category-name"
+                  type="text"
+                  data-testid="inline-category-name-input"
+                  value={newCategoryName}
+                  onChange={(e) => {
+                    setNewCategoryName(e.target.value);
+                    if (inlineCategoryError) setInlineCategoryError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleCreateInlineCategory();
+                    }
+                  }}
+                  placeholder="e.g. Deep Work, Product, Research"
+                  className="min-h-[36px] flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={creatingCategoryBusy}
+                  data-testid="inline-category-submit-btn"
+                  onClick={() => void handleCreateInlineCategory()}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Create &amp; select
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Color
+                  </span>
+                  {CATEGORY_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setNewCategoryColor(hex)}
+                      aria-label={`Select new category color ${hex}`}
+                      aria-pressed={newCategoryColor === hex}
+                      className={`h-5 w-5 cursor-pointer rounded-full transition-transform ${
+                        newCategoryColor === hex
+                          ? "ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950"
+                          : "hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+                {inlineCategoryError && (
+                  <span
+                    role="alert"
+                    className="text-xs font-medium text-red-600 dark:text-red-400"
+                  >
+                    {inlineCategoryError}
+                  </span>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {tags.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">
+          <legend className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
             Tags
           </legend>
           <div className="flex flex-wrap gap-2">
@@ -692,8 +922,8 @@ function TaskFormBody({
                   aria-pressed={active}
                   className={`min-h-[34px] rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                     active
-                      ? "border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                      ? "border-teal-700 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/60 dark:text-teal-300"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   }`}
                 >
                   #{tag.name}
@@ -705,16 +935,16 @@ function TaskFormBody({
       )}
 
       {/* Quick lightweight attachments (up to 2 files, <= 512 KB each) */}
-      <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+      <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
               Quick attachments{" "}
-              <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-xs font-normal text-zinc-500 dark:text-zinc-400">
                 ({totalAttachments}/{MAX_ATTACHMENTS_PER_TASK})
               </span>
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Up to 2 small files (max 512 KB each: PNG, JPG, PDF, TXT, MD, CSV,
               JSON).
             </p>
@@ -751,11 +981,11 @@ function TaskFormBody({
             {existingAttachments.map((att) => (
               <li
                 key={att.id}
-                className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900"
+                className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
               >
-                <span className="min-w-0 truncate font-medium text-slate-700 dark:text-slate-200">
+                <span className="min-w-0 truncate font-medium text-zinc-700 dark:text-zinc-200">
                   {att.fileName}{" "}
-                  <span className="font-mono font-normal text-slate-400">
+                  <span className="font-mono font-normal text-zinc-400">
                     ({formatBytes(att.sizeBytes)})
                   </span>
                 </span>
@@ -764,7 +994,7 @@ function TaskFormBody({
                     type="button"
                     onClick={() => handleDownloadExistingAttachment(att)}
                     aria-label={`Download ${att.fileName}`}
-                    className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -773,7 +1003,7 @@ function TaskFormBody({
                     disabled={removingAttachmentId === att.id}
                     onClick={() => handleRemoveExistingAttachment(att)}
                     aria-label={`Remove ${att.fileName}`}
-                    className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -783,11 +1013,11 @@ function TaskFormBody({
             {pendingAttachments.map((pending) => (
               <li
                 key={pending.key}
-                className="flex items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50/50 px-2.5 py-1.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/30"
+                className="flex items-center justify-between gap-2 rounded-md border border-teal-200 bg-teal-50/50 px-2.5 py-1.5 text-xs dark:border-teal-900/60 dark:bg-teal-950/30"
               >
-                <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200">
+                <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-200">
                   {pending.file.name}{" "}
-                  <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                  <span className="font-mono font-normal text-zinc-500 dark:text-zinc-400">
                     ({formatBytes(pending.file.size)} · Ready)
                   </span>
                 </span>
@@ -799,7 +1029,7 @@ function TaskFormBody({
                     )
                   }
                   aria-label={`Remove ${pending.file.name}`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -809,16 +1039,16 @@ function TaskFormBody({
         )}
       </div>
 
-      <label className="flex items-center gap-2.5 pt-1 text-sm text-slate-700 dark:text-slate-300">
+      <label className="flex items-center gap-2.5 pt-1 text-sm text-zinc-700 dark:text-zinc-300">
         <input
           type="checkbox"
-          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+          className="h-4 w-4 rounded border-zinc-300 text-teal-700 focus:ring-teal-600"
           {...register("isImportant")}
         />
         <span>Mark as important</span>
       </label>
 
-      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>

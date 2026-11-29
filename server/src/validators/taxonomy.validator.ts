@@ -10,7 +10,7 @@ export const createCategorySchema = z.object({
     .trim()
     .min(1, "Category name is required")
     .max(50, "Category name must be 50 characters or fewer"),
-  color: hexColorSchema.optional().default("#2563EB"),
+  color: hexColorSchema.optional().default("#0F766E"),
 });
 
 export const updateCategorySchema = z.object({

@@ -538,11 +538,11 @@ export function FocusSanctuary3D({
 
       {/* Minimal top-right exit button (no backdrop-filter over WebGL) */}
       <div className="pointer-events-none fixed inset-x-0 top-0 flex items-center justify-between px-5 py-4">
-        <div className="pointer-events-auto rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
-          <p className="text-xs font-semibold tracking-tight text-slate-900">
+        <div className="pointer-events-auto rounded-lg border border-zinc-200 bg-white px-3.5 py-2 shadow-xs">
+          <p className="text-xs font-semibold tracking-tight text-zinc-900">
             Focus Sanctuary
           </p>
-          <p className="max-w-[220px] truncate text-[11px] text-slate-500">
+          <p className="max-w-[220px] truncate text-[11px] text-zinc-500">
             {label}
           </p>
         </div>
@@ -550,7 +550,7 @@ export function FocusSanctuary3D({
         <button
           type="button"
           onClick={onClose}
-          className="pointer-events-auto inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900"
+          className="pointer-events-auto inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900"
         >
           <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
           Exit 3D view
@@ -559,33 +559,33 @@ export function FocusSanctuary3D({
 
       {/* Compact Collapsible Bottom Control Dock (<= 12% viewport, zero backdrop-filter) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-5 flex justify-center px-4">
-        <div className="pointer-events-auto rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        <div className="pointer-events-auto rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-sm">
           {dockCollapsed ? (
             <div className="flex items-center gap-3">
-              <span className="font-mono text-base font-semibold tabular-nums text-slate-900">
+              <span className="font-mono text-base font-semibold tabular-nums text-zinc-900">
                 {formatTimerClock(remainingSeconds)}
               </span>
               <button
                 type="button"
                 onClick={() => setDockCollapsed(false)}
                 aria-label="Expand timer controls"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               >
                 <ChevronUp className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+              <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-zinc-900">
                 {formatTimerClock(remainingSeconds)}
               </span>
 
-              <div className="h-5 w-px bg-slate-200" aria-hidden="true" />
+              <div className="h-5 w-px bg-zinc-200" aria-hidden="true" />
 
               <button
                 type="button"
                 onClick={onToggleRun}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-medium text-white transition-colors hover:bg-slate-800"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800"
               >
                 {running ? (
                   <>
@@ -604,7 +604,7 @@ export function FocusSanctuary3D({
                 type="button"
                 onClick={onReset}
                 aria-label="Reset timer"
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset
@@ -614,7 +614,7 @@ export function FocusSanctuary3D({
                 type="button"
                 onClick={() => setDockCollapsed(true)}
                 aria-label="Collapse timer controls"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
               >
                 <ChevronDown className="h-4 w-4" aria-hidden="true" />
               </button>
