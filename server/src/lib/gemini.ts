@@ -9,11 +9,13 @@ export function getGeminiApiKey(): string | undefined {
   return key && key.length > 0 ? key : undefined;
 }
 
-export function getGeminiClient(): GoogleGenAI {
+export function getGeminiClient(
+  contextLabel = "AI task decomposition",
+): GoogleGenAI {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     throw Errors.serviceUnavailable(
-      "AI task decomposition is unavailable because GEMINI_API_KEY is not configured on the server.",
+      `${contextLabel} is unavailable because GEMINI_API_KEY is not configured on the server.`,
       "AI_SERVICE_UNAVAILABLE",
     );
   }
@@ -33,7 +35,10 @@ export function getGeminiClient(): GoogleGenAI {
   return cachedClient;
 }
 
-export function classifyGeminiError(error: unknown): AppError {
+export function classifyGeminiError(
+  error: unknown,
+  contextLabel = "AI task decomposition",
+): AppError {
   if (error instanceof AppError) {
     return error;
   }
@@ -63,7 +68,7 @@ export function classifyGeminiError(error: unknown): AppError {
     upper.includes("QUOTA")
   ) {
     return Errors.tooManyRequests(
-      "AI task decomposition is currently rate-limited. Please wait a moment and try again.",
+      `${contextLabel} is currently rate-limited. Please wait a moment and try again.`,
       "AI_RATE_LIMITED",
     );
   }
@@ -76,7 +81,7 @@ export function classifyGeminiError(error: unknown): AppError {
     upper.includes("UNAUTHENTICATED")
   ) {
     return Errors.serviceUnavailable(
-      "AI task decomposition is unavailable due to an invalid or unauthorized Gemini API key.",
+      `${contextLabel} is unavailable due to an invalid or unauthorized Gemini API key.`,
       "AI_SERVICE_UNAVAILABLE",
     );
   }
@@ -102,7 +107,7 @@ export function classifyGeminiError(error: unknown): AppError {
   }
 
   return Errors.badGateway(
-    "Failed to generate task breakdown from the AI service. Please try again.",
+    `${contextLabel} failed to complete your request. Please try again.`,
     "AI_UPSTREAM_ERROR",
   );
 }

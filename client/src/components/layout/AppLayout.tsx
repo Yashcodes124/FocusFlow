@@ -37,6 +37,9 @@ import { TaskFormModal } from "../TaskFormModal";
 import { ShortcutsHelpModal } from "../ShortcutsHelpModal";
 import { useToast } from "../../context/toastContextValue";
 import { FOCUS_EASE, SPRING_TAB } from "../motion/motionTokens";
+import { AssistantWidget } from "../../features/assistant/components/AssistantWidget";
+import type { AssistantEntityType } from "../../features/assistant/services/assistantService";
+import { shouldRemountRouteForEntities } from "../../utils/speechRecognition";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, chord: "D" },
@@ -62,6 +65,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [chordPending, setChordPending] = useState(false);
+  const [workspaceRefreshNonce, setWorkspaceRefreshNonce] = useState(0);
 
   const pendingChordRef = useRef<"g" | null>(null);
   const chordTimerRef = useRef<number | null>(null);
@@ -240,6 +244,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     toast.success("Task created", { description: created.title });
     return created;
   };
+
+  const handleWorkspaceMutated = useCallback(
+    (mutatedEntities: AssistantEntityType[]) => {
+      if (shouldRemountRouteForEntities(location.pathname, mutatedEntities)) {
+        setWorkspaceRefreshNonce((prev) => prev + 1);
+      }
+    },
+    [location.pathname],
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -484,12 +497,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <main className="flex min-h-screen flex-col lg:pl-60">
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="flex-1">{children}</div>
+          <div key={workspaceRefreshNonce} className="flex-1">
+            {children}
+          </div>
 
           {/* Subtle always-visible keyboard shortcut tip (desktop) */}
           <footer
             aria-label="Keyboard shortcut tips"
-            className="mt-10 hidden items-center justify-between gap-4 border-t border-zinc-200/70 pt-3.5 text-xs text-zinc-400 lg:flex dark:border-zinc-800/70 dark:text-zinc-500"
+            className="mt-10 hidden items-center justify-between gap-4 border-t border-zinc-200/70 pt-3.5 text-xs text-zinc-400 lg:flex lg:pr-36 dark:border-zinc-800/70 dark:text-zinc-500"
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <button
@@ -590,6 +605,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
+
+      {/* Voice & Text AI Workspace Assistant Drawer */}
+      <AssistantWidget onWorkspaceMutated={handleWorkspaceMutated} />
     </div>
   );
 }
