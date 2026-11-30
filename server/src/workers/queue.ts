@@ -5,6 +5,7 @@ import {
   type SendOptions,
 } from "pg-boss";
 import { recomputeUserVelocityProfile } from "../services/calibration/velocityService.js";
+import { isTransientPgConnectionError } from "../../../src/db/index.js";
 
 import type { DomainEventEnvelope } from "../../../shared/types/automations.js";
 
@@ -58,6 +59,8 @@ function buildBossOptions(): ConstructorOptions | null {
         ? { rejectUnauthorized: false }
         : undefined,
       max: 5,
+      connectionTimeoutMillis: 15_000,
+      notifyKeepAliveInitialDelayMs: 10_000,
     };
   }
 
@@ -73,6 +76,8 @@ function buildBossOptions(): ConstructorOptions | null {
       password: sqlPassword,
       database: process.env.SQL_DB_NAME,
       max: 5,
+      connectionTimeoutMillis: 15_000,
+      notifyKeepAliveInitialDelayMs: 10_000,
     };
   }
 
@@ -134,10 +139,14 @@ export async function initQueue(): Promise<PgBoss | null> {
 
     const boss = new PgBoss(options);
     boss.on("error", (error) => {
-      console.error(
-        "[FocusFlow Queue] pg-boss error:",
-        error instanceof Error ? error.message : error,
-      );
+      const message = error instanceof Error ? error.message : String(error);
+      if (isTransientPgConnectionError(error)) {
+        console.warn(
+          `[FocusFlow Queue] Transient PostgreSQL disconnect (${message}); pg-boss will reconnect automatically.`,
+        );
+        return;
+      }
+      console.error("[FocusFlow Queue] pg-boss error:", message);
     });
 
     await boss.start();

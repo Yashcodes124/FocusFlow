@@ -116,13 +116,13 @@ Leave all blank to run with email/password authentication only. Alternatively, p
 | `VITE_FIREBASE_AUTH_DOMAIN` | Client | Firebase Auth domain (defaults to `<projectId>.firebaseapp.com`) | Firebase Console → Web App Config |
 | `VITE_FIREBASE_PROJECT_ID` | Client | Firebase Project ID (enables "Continue with Google" UI button) | Firebase Console → Web App Config |
 
-### Optional AI Task Decomposer (Gemini API) Variable
+### Optional AI Features (Gemini API) Variable
 
-Required only for `POST /api/ai/decompose-task`. Kept strictly server-side in `server/src/lib/gemini.ts` and never exposed to the client bundle.
+Required for `POST /api/ai/decompose-task` and the Voice & Text AI Assistant (`POST /api/ai/assistant`, pinned to `gemini-3.8-flash`). Kept strictly server-side in `server/src/lib/gemini.ts` and never exposed to the client bundle. Voice commands in the assistant drawer use the browser's native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) and automatically fall back to text input when unavailable.
 
 | Variable | Side | Purpose | Where to Get |
 | --- | --- | --- | --- |
-| `GEMINI_API_KEY` | Server | Authenticates server-side `@google/genai` calls for AI task decomposition and Pomodoro effort estimation | Google AI Studio API Keys (or **Settings → Secrets** when running in AI Studio) |
+| `GEMINI_API_KEY` | Server | Authenticates server-side `@google/genai` calls for AI task decomposition, Pomodoro effort estimation, and the Voice & Text AI Workspace Assistant (`gemini-3.8-flash`) | Google AI Studio API Keys (or **Settings → Secrets** when running in AI Studio) |
 
 ### Optional Object Storage (Cloudflare R2 / AWS S3 or Local Disk Fallback)
 
@@ -160,7 +160,7 @@ Used by `server/src/integrations/googleCalendar/googleCalendarService.ts` for `/
 | `npm run build` | `npm run build --workspace=client && npm run build --workspace=server` | Type-checks and builds both `client/dist` and `server/dist` (cleaning stale server build files first) |
 | `npm start` | `npm run start --workspace=server` | Runs the compiled production server (`node dist/server/src/server.js`) |
 | `npm run lint` | `npm run lint --workspace=client` | Runs ESLint across the React client (`client/`) |
-| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all **99** unit and live PostgreSQL API integration tests (46 Vitest + 53 `node:test`: Focus state machine, SSE client, calibration/capacity, Glass-Box slot packer & Ripple Rebalance, Google Calendar crypto & Phase 4 schedule/ritual routes, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, streaks, notes, and shortcuts) |
+| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all unit and live PostgreSQL API integration tests (Vitest + 66 `node:test` cases: Focus state machine, SSE client, calibration/capacity, Glass-Box slot packer & Ripple Rebalance, Google Calendar crypto & schedule/ritual routes, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, Voice & Text AI Assistant tool loop & Web Speech helpers, SQL pool resilience, streaks, notes, and shortcuts) |
 | `npm run db:push` | `npx drizzle-kit push --config=src/db/drizzle.config.ts` | Pushes `src/db/schema.ts` directly to PostgreSQL |
 
 ### Workspace-Specific Scripts

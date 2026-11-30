@@ -12,7 +12,7 @@
     "build": "npm run build --workspace=client && npm run build --workspace=server",
     "start": "npm run start --workspace=server",
     "lint": "npm run lint --workspace=client",
-    "test": "npx vitest run && npx --yes tsx --test server/src/services/scheduler/slotPacker.test.ts server/src/services/automations/automationEngine.test.ts server/src/services/calibration/velocityService.test.ts server/src/tests/logic.test.ts server/src/tests/api.integration.test.ts server/src/tests/analytics.integration.test.ts server/src/tests/aiDecompose.test.ts server/src/tests/aiDecompose.integration.test.ts server/src/tests/attachments.test.ts client/src/utils/focusTimer.test.ts client/src/utils/taskSearch.test.ts client/src/utils/shortcuts.test.ts client/src/utils/toastStore.test.ts",
+    "test": "npx vitest run && npx --yes tsx --test server/src/services/scheduler/slotPacker.test.ts server/src/services/automations/automationEngine.test.ts server/src/services/calibration/velocityService.test.ts server/src/tests/logic.test.ts server/src/tests/api.integration.test.ts server/src/tests/analytics.integration.test.ts server/src/tests/aiDecompose.test.ts server/src/tests/aiDecompose.integration.test.ts server/src/tests/assistant.test.ts server/src/tests/assistant.integration.test.ts server/src/tests/attachments.test.ts client/src/utils/focusTimer.test.ts client/src/utils/taskSearch.test.ts client/src/utils/shortcuts.test.ts client/src/utils/toastStore.test.ts client/src/utils/speechRecognition.test.ts",
     "db:push": "npx drizzle-kit push --config=src/db/drizzle.config.ts"
   },
   "dependencies": {

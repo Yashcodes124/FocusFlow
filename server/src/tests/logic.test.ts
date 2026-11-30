@@ -6,6 +6,10 @@ import {
   formatLocalDate,
 } from "../utils/streak.js";
 import { extractActionItemsFromNote } from "../utils/noteExtractor.js";
+import {
+  buildPoolConfig,
+  isTransientPgConnectionError,
+} from "../../../src/db/index.js";
 
 test("calculateHabitStreaks computes consecutive days ending today", () => {
   const result = calculateHabitStreaks(
@@ -84,4 +88,41 @@ test("extractActionItemsFromNote extracts unchecked boxes and TODO/ACTION prefix
     title: "Clean up optional CSS later",
     priority: "LOW",
   });
+});
+
+test("isTransientPgConnectionError detects expected idle disconnect errors and ignores query errors", () => {
+  assert.equal(
+    isTransientPgConnectionError(new Error("Connection terminated unexpectedly")),
+    true,
+  );
+  assert.equal(
+    isTransientPgConnectionError(
+      Object.assign(new Error("admin shutdown"), { code: "57P01" }),
+    ),
+    true,
+  );
+  assert.equal(
+    isTransientPgConnectionError(
+      new Error("wrapped", {
+        cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }),
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    isTransientPgConnectionError(
+      Object.assign(new Error("duplicate key"), { code: "23505" }),
+    ),
+    false,
+  );
+  assert.equal(isTransientPgConnectionError(null), false);
+});
+
+test("buildPoolConfig configures TCP keepalive and idle timeout for resilient PostgreSQL pooling", () => {
+  const config = buildPoolConfig();
+  assert.equal(config.keepAlive, true);
+  assert.equal(config.keepAliveInitialDelayMillis, 10_000);
+  assert.equal(config.idleTimeoutMillis, 20_000);
+  assert.equal(config.connectionTimeoutMillis, 15_000);
+  assert.equal(config.allowExitOnIdle, true);
 });

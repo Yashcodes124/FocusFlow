@@ -5,6 +5,7 @@ import {
   stopEmailReminderScheduler,
 } from "./services/emailReminderService.js";
 import { initQueue, stopQueue } from "./workers/queue.js";
+import { pool } from "../../src/db/index.js";
 
 const port = Number(process.env.PORT) || 3000;
 
@@ -43,7 +44,14 @@ async function gracefulShutdown(signal: NodeJS.Signals): Promise<void> {
   }
 
   server.close(() => {
-    process.exit(0);
+    void pool
+      .end()
+      .catch(() => {
+        // Ignore pool close errors during shutdown
+      })
+      .finally(() => {
+        process.exit(0);
+      });
   });
 
   setTimeout(() => {

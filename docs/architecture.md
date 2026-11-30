@@ -6,11 +6,11 @@ FocusFlow is a full-stack TypeScript productivity workspace organized as an npm 
 
 | Layer | Technologies | Key Files |
 | --- | --- | --- |
-| Frontend | React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`), React Hook Form, Zod 4, Axios, Lucide icons | `client/src/App.tsx`, `client/vite.config.ts`, `client/src/lib/api.ts` |
-| Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss`, `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`, `@modelcontextprotocol/sdk`, `qrcode` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts`, `server/src/mcp/focusflowMcp.ts`, `server/src/services/storage/objectStorage.ts` |
+| Frontend | React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`), React Hook Form, Zod 4, Axios, Lucide icons, Web Speech API (`SpeechRecognition`) | `client/src/App.tsx`, `client/vite.config.ts`, `client/src/lib/api.ts`, `client/src/features/assistant/components/AssistantWidget.tsx` |
+| Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss`, `@google/genai`, `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`, `@modelcontextprotocol/sdk`, `qrcode` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts`, `server/src/services/assistant.service.ts`, `server/src/services/assistantTools.ts`, `server/src/mcp/focusflowMcp.ts`, `server/src/services/storage/objectStorage.ts` |
 | Optional OAuth | Firebase Auth client SDK (`firebase/auth`) + `firebase-admin` server ID token verification (dynamically enabled only when configured) | `client/src/lib/firebase.ts`, `server/src/lib/firebase-admin.ts` |
-| Database | PostgreSQL via `pg.Pool` and Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`) | `src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts` |
-| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `server/src/services/scheduler/slotPacker.test.ts`, `server/src/routes/phase3.routes.test.ts`, `server/src/routes/phase4.routes.test.ts`, `server/src/routes/phase5a.routes.test.ts`, `server/src/routes/phase5b.routes.test.ts`, `client/src/**/*.vitest.test.ts` |
+| Database | PostgreSQL via `pg.Pool` (with TCP keepalive, idle timeout recycling, and transient disconnect handling) and Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`) | `src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts` |
+| Testing | Node built-in test runner (`node:test` via `tsx`) and Vitest (`vitest.config.ts`) | `server/src/tests/*.test.ts`, `server/src/services/scheduler/slotPacker.test.ts`, `server/src/routes/phase3.routes.test.ts`, `server/src/routes/phase4.routes.test.ts`, `server/src/routes/phase5a.routes.test.ts`, `server/src/routes/phase5b.routes.test.ts`, `client/src/**/*.test.ts` |
 
 ## System Architecture Diagram
 
@@ -47,6 +47,7 @@ flowchart LR
 │       ├── lib/                # Axios client + interceptors, fetch SSE client (sseClient.ts), optional Firebase init
 │       ├── components/         # AppLayout shell, ProtectedRoute, TaskFormModal, ShortcutsHelpModal, UI primitives
 │       ├── features/           # Domain types, Zod form schemas, focused UI components, and API service clients
+│       │   ├── assistant/      # AssistantWidget.tsx (slide-over voice/text drawer) & assistantService.ts
 │       │   ├── auth/
 │       │   ├── automations/    # automationService.ts (recipes, rules, test pings, runs, IF/THEN formatter)
 │       │   ├── calibration/    # calibrationService.ts, DailyCapacityBar (with Auto-Defer modal)
@@ -58,32 +59,32 @@ flowchart LR
 │       │   ├── schedule/       # scheduleService.ts, MorningStartupModal, EveningShutdownModal
 │       │   └── tasks/
 │       ├── pages/              # Route views (Auth, Dashboard, Tasks, Habits, Focus, Schedule, Notes, Automations, Settings, Companion)
-│       └── utils/              # Date formatting, Focus Timer helpers, task search, shortcuts, 15 MB attachment utils
+│       └── utils/              # Date formatting, Focus Timer helpers, task search, shortcuts, 15 MB attachment utils, Web Speech API helpers (speechRecognition.ts)
 ├── server/                     # Express 5 + TypeScript API workspace
 │   ├── tsconfig.json           # Compiles server/src and ../src/db into server/dist
 │   └── src/
-│       ├── server.ts           # HTTP listener on 0.0.0.0:$PORT (default 3000) + pg-boss lifecycle hooks
+│       ├── server.ts           # HTTP listener on 0.0.0.0:$PORT (default 3000) + pg-boss & SQL pool graceful shutdown hooks
 │       ├── app.ts              # Express app, CORS, rawBody capture for HMAC webhooks, API mounts (/api/*), SPA serving
 │       ├── events/             # Per-user in-memory SSE hub (sseHub.ts) & typed Domain Event Bus (domainEventBus.ts)
 │       ├── integrations/       # External API clients (googleCalendar/googleCalendarService.ts w/ AES-256-GCM token crypto)
 │       ├── mcp/                # Native Streamable HTTP Model Context Protocol server (focusflowMcp.ts)
 │       ├── workers/            # Durable PostgreSQL background job queue via pg-boss (queue.ts)
-│       ├── lib/                # Env validation, AppError factories, optional Firebase Admin
+│       ├── lib/                # Env validation, AppError factories, shared Gemini client (gemini.ts), optional Firebase Admin
 │       ├── middlewares/        # Auth (JWT + optional Firebase), scoped API key auth (apiKeyAuth.middleware.ts), rate limiting, error handling
-│       ├── routes/             # Express routers mounted under /api/* (including /api/api-keys, /api/ingest, /api/mcp, /api/companion)
+│       ├── routes/             # Express routers mounted under /api/* (including /api/ai, /api/api-keys, /api/ingest, /api/mcp, /api/companion)
 │       ├── controllers/        # HTTP request parsing & JSON response envelopes
-│       ├── validators/         # Zod request body & query schemas
-│       ├── services/           # Business rules, focus state machine, calibration, capacity, scheduler/slotPacker, notes/noteTaskSync, automations engine, S3/R2/local object storage, AI decomposer
+│       ├── validators/         # Zod request body & query schemas (including assistant.validator.ts)
+│       ├── services/           # Business rules, focus state machine, calibration, capacity, scheduler/slotPacker, notes/noteTaskSync, automations engine, S3/R2/local object storage, AI decomposer & AI assistant (assistant.service.ts, assistantTools.ts)
 │       ├── repositories/       # Drizzle ORM PostgreSQL queries
 │       ├── utils/              # JWT signing/verification, streak engine, note task extractor
 │       └── tests/              # Pure logic unit tests & live PostgreSQL integration tests (node:test + Vitest)
 ├── src/
 │   └── db/                     # Shared Drizzle PostgreSQL layer
 │       ├── schema.ts           # 20 PostgreSQL tables, enums, indexes, and Drizzle relations
-│       ├── index.ts            # Lazy global pg.Pool (Cloud SQL discrete vars or DATABASE_URL)
+│       ├── index.ts            # Lazy global pg.Pool (Cloud SQL discrete vars or DATABASE_URL) with TCP keepalive, idle timeout recycling, and transient disconnect classifier
 │       └── drizzle.config.ts   # Drizzle Kit schema push/migration config
 ├── shared/
-│   └── types/                  # Shared API & SSE contract DTOs (focus.ts, calibration.ts, automations.ts, schedule.ts)
+│   └── types/                  # Shared API & SSE contract DTOs (assistant.ts, focus.ts, calibration.ts, automations.ts, schedule.ts)
 └── docs/                       # Project documentation and UI screenshots
 ```
 
@@ -102,8 +103,8 @@ Defined in `client/src/App.tsx`:
 
 ## Data Flow & Key Design Patterns
 
-### 1. Layered Backend Separation
-Every API endpoint follows the flow `routes → middlewares → controllers → validators (Zod) → services → repositories (Drizzle) → PostgreSQL`. All errors flow into `server/src/middlewares/error.middleware.ts`, which translates `ZodError` (`400`), `AppError` (custom status/code), and PostgreSQL error codes (`23505` → `409`, `22P02` → `400`, `23503` → `400`) into consistent JSON without exposing stack traces.
+### 1. Layered Backend Separation & Database Pool Resilience
+Every API endpoint follows the flow `routes → middlewares → controllers → validators (Zod) → services → repositories (Drizzle) → PostgreSQL`. All errors flow into `server/src/middlewares/error.middleware.ts`, which translates `ZodError` (`400`), `AppError` (custom status/code), PostgreSQL error codes (`23505` → `409`, `22P02` → `400`, `23503` → `400`), and transient database disconnects (`503 DATABASE_UNAVAILABLE`) into consistent JSON without exposing stack traces. `src/db/index.ts` configures `pg.Pool` with `keepAlive: true`, `keepAliveInitialDelayMillis: 10000`, `idleTimeoutMillis: 20000`, and `allowExitOnIdle: true`, and classifies expected scale-to-zero / idle socket terminations (`isTransientPgConnectionError`) so idle disconnects recover cleanly without noisy fatal logs; `server/src/server.ts` drains `pg-boss` and closes `pool.end()` on `SIGINT`/`SIGTERM`.
 
 ### 2. Authentication & Session Lifecycle
 
@@ -173,3 +174,9 @@ sequenceDiagram
 - **Scoped API Keys & Omnichannel Ingestion (`api_keys`, `server/src/routes/apiKeys.routes.ts`, `server/src/routes/ingest.routes.ts`, `client/src/features/integrations/components/IntegrationsPanel.tsx`)**: API keys (`ff_live_...`) are stored only as SHA-256 hashes alongside per-key `whsec_...` webhook secrets revealed once on creation in **Settings → Developer & Integrations Hub**. GitHub webhooks (`POST /api/ingest/github/:keyPrefix`) verify `X-Hub-Signature-256` against the raw body with `crypto.timingSafeEqual` and deduplicate via a unique index on `(user_id, external_source, external_id)`. Inbound email (`POST /api/ingest/email`) parses `[HIGH]`/`!urgent` priority tokens, strips HTML cleanly, and deduplicates by `messageId`.
 - **Native Streamable HTTP MCP Server (`server/src/mcp/focusflowMcp.ts`, `server/src/routes/mcp.routes.ts`)**: Stateless JSON-RPC MCP endpoint at `/api/mcp` accepting either a standard user JWT or a scoped `ff_live_...` API key (`mcp:read` / `mcp:write`), exposing 7 tools backed directly by FocusFlow services: `get_today_capacity`, `list_tasks`, `create_task`, `start_focus_session`, `log_interruption_or_pause`, `save_context_snapshot`, and `mcp:health` (live status, active session count, and handler latency).
 - **Zero-App Mobile QR Focus Companion (`server/src/routes/companion.routes.ts`, `client/src/features/focus/components/CompanionQrModal.tsx`, `client/src/pages/CompanionPage.tsx`)**: Clicking **Mirror to Phone** on `/focus` calls `POST /api/companion/session-qr` to generate a QR PNG data URL pointing to `/companion/:token` with a domain-separated 2-hour HMAC-SHA256 token. `CompanionPage.tsx` runs outside `AppLayout`, authenticates strictly via `X-Companion-Token` (including live SSE synchronization on `/api/companion/stream` via `sseClient.ts`), provides thumb-friendly Pause (with quick interruption chips `Meeting`, `Chat Ping`, `Blocker`, `Fatigue`), Resume, Complete, and Quick Capture to Inbox controls, and shows a graceful recovery screen when a token expires.
+
+### 10. Voice & Text AI Workspace Assistant (`gemini-3.8-flash` Function Calling)
+- **Slide-Over Drawer & Web Speech Capture (`client/src/features/assistant/components/AssistantWidget.tsx`, `client/src/utils/speechRecognition.ts`, `client/src/features/assistant/services/assistantService.ts`)**: Mounted inside `AppLayout.tsx` so it is available across all authenticated routes without modifying existing page files or styling tokens. Uses the browser's native `SpeechRecognition` / `webkitSpeechRecognition` API with live interim transcripts and automatic graceful fallback to text input when voice recognition is unavailable or microphone permission is denied.
+- **Dynamic Tool Registry & Execution Loop (`server/src/services/assistant.service.ts`, `server/src/services/assistantTools.ts`, `server/src/validators/assistant.validator.ts`)**: `POST /api/ai/assistant` uses the `@google/genai` SDK pinned strictly to `gemini-3.8-flash`. `getAssistantFunctionDeclarations()` dynamically generates JSON `FunctionDeclaration` schemas for 22 existing CRUD/workflow operations across tasks, habits, notes, categories, tags, focus sessions, dashboard overview, and daily capacity. Whenever the model returns a `functionCall`, the backend validates arguments through the existing Zod validators, executes the existing ownership-scoped service function with the authenticated `userId`, returns the structured database result as a `functionResponse` (up to 5 tool rounds while preserving model turn context), and sends back a concise confirmation plus `actions` and `mutatedEntities`.
+- **Immediate Workspace Refresh (`client/src/components/layout/AppLayout.tsx`)**: On any mutation returned in `mutatedEntities`, `AssistantWidget` dispatches existing workspace events (`notifyTasksChanged()`, `notifyCategoriesChanged()`) for event-driven views (`/dashboard`, `/tasks`) and notifies `AppLayout` to refresh non-event-driven pages (`/habits`, `/notes`, `/schedule`, `/automations`, `/settings`) via a scoped route-content refresh key while keeping the assistant drawer open.
+

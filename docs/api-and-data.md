@@ -319,7 +319,7 @@ erDiagram
 - Protected routes require `Authorization: Bearer <token>` (either a FocusFlow 7-day JWT or, when Firebase is configured, a Firebase ID token).
 - General `/api` rate limit (`server/src/middlewares/rateLimit.middleware.ts`): **300 requests / 1 minute** (`2000` when `NODE_ENV=test`).
 - Auth rate limit on `POST /api/users/register` and `POST /api/users/login`: **30 requests / 15 minutes** (`500` when `NODE_ENV=test`).
-- AI rate limit on `POST /api/ai/decompose-task`: **15 requests / 1 minute** (`500` when `NODE_ENV=test`).
+- AI rate limit on `POST /api/ai/decompose-task` and `POST /api/ai/assistant`: **15 requests / 1 minute** (`500` when `NODE_ENV=test`).
 
 ### Standard Response Envelopes
 
@@ -348,7 +348,7 @@ erDiagram
 }
 ```
 
-Common error codes: `VALIDATION_ERROR` (`400`), `INVALID_ID` (`400`), `INVALID_REFERENCE` (`400`), `UNAUTHORIZED` (`401`), `SESSION_EXPIRED` (`401`), `FORBIDDEN` (`403`), `NOT_FOUND` (`404`), `CONFLICT` (`409`), `RATE_LIMITED` / `AI_RATE_LIMITED` (`429`), `INTERNAL_ERROR` (`500`), `AI_INVALID_RESPONSE` / `AI_UPSTREAM_ERROR` (`502`), `AI_SERVICE_UNAVAILABLE` (`503`).
+Common error codes: `VALIDATION_ERROR` (`400`), `INVALID_ID` (`400`), `INVALID_REFERENCE` (`400`), `UNAUTHORIZED` (`401`), `SESSION_EXPIRED` (`401`), `FORBIDDEN` (`403`), `NOT_FOUND` (`404`), `CONFLICT` (`409`), `RATE_LIMITED` / `AI_RATE_LIMITED` (`429`), `INTERNAL_ERROR` (`500`), `AI_INVALID_RESPONSE` / `AI_UPSTREAM_ERROR` (`502`), `AI_SERVICE_UNAVAILABLE` / `DATABASE_UNAVAILABLE` (`503`).
 
 ---
 
@@ -486,13 +486,14 @@ Defined in `server/src/routes/calibration.routes.ts` and backed by `server/src/s
 | `GET` | `/api/capacity/today` | Bearer | — | `200` `{ success, data: DailyCapacityDTO }` (`dailyBudgetMinutes`, `habitReservedMinutes`, `calendarBusyMinutes`, `plannedTaskMinutes`, `completedTodayMinutes`, `availableForTasksMinutes`, `remainingMinutes`, `utilizationPct`, `isOvercommitted`, `overcommitMinutes`, `calibratedTaskCount`) |
 | `POST` | `/api/capacity/auto-defer` | Bearer | `{ dryRun?: boolean (default false), taskIds?: uuid[] }` | `200` `{ success, message, data: { committed, deferredCount, freedMinutes, targetDate, deferredTasks, newCapacityPreview?, updatedCapacity } }` (`dryRun: true` previews candidates without mutating; `dryRun: false` moves proposed/selected tasks to tomorrow in user's timezone) |
 
-### AI Task Decomposer (`/api/ai`)
+### AI Task Decomposer & Voice/Text Assistant (`/api/ai`)
 
-Defined in `server/src/routes/ai.routes.ts`, validated by `server/src/validators/ai.validator.ts`, and backed by `@google/genai` (`server/src/lib/gemini.ts`, `server/src/services/ai.service.ts`).
+Defined in `server/src/routes/ai.routes.ts`, validated by `server/src/validators/ai.validator.ts` and `server/src/validators/assistant.validator.ts`, and backed by `@google/genai` (`server/src/lib/gemini.ts`, `server/src/services/ai.service.ts`, `server/src/services/assistant.service.ts`, `server/src/services/assistantTools.ts`).
 
 | Method | Path | Auth | Request Body | Response |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/ai/decompose-task` | Bearer (AI rate limit) | `{ goal (5–300 chars), targetDate? ("YYYY-MM-DD" \| ISO datetime), autoCreate? (boolean, default false) }` | `200` (preview) or `201` (`autoCreate: true`) `{ success, data: { strategySummary, subtasks: [{ title, description, estimatedPomodoros (1–4), calibratedPomodoros, appliedMultiplier, calibrationNote, priority ("low"\|"medium"\|"high"), suggestedCategoryId (uuid\|null), suggestedDueDate ("YYYY-MM-DD") }], workspaceContext: { pendingTaskCount, categoriesCount, tagsCount }, velocitySummary: { globalMultiplier, globalConfidence, globalSampleCount, peakHours, calibratedSubtaskCount }, createdTasks? } }` |
+| `POST` | `/api/ai/assistant` | Bearer (AI rate limit) | `{ message (1–2000 chars), history?: [{ role ("user"\|"assistant"), text }], timezone? (IANA string, default "UTC"), currentRoute? }` | `200` `{ success, data: { reply, model ("gemini-3.8-flash"), actions: [{ tool, entity, mutated, status ("ok"\|"error"), summary }], mutatedEntities: ("tasks"\|"habits"\|"notes"\|"categories"\|"tags"\|"focus"\|"dashboard")[] } }` (executes multi-step `functionCall` → existing service CRUD → `functionResponse` loops across tasks, habits, notes, categories, tags, focus sessions, dashboard overview, and daily capacity) |
 
 ### Automations (`/api/automations`)
 

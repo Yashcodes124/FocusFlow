@@ -36,11 +36,11 @@ Set the following environment variables in your hosting provider's secret manage
 | `PORT` | Optional (defaults to `3000`) | Server binds to `0.0.0.0:${PORT}` (`server/src/server.ts`) |
 | `JWT_SECRET` | **Required** (`>= 16` chars; recommend 32+ random bytes) | Server throws on startup in production if missing or shorter than 16 characters |
 | `CORS_ORIGIN` | Recommended | Comma-separated production origin(s), e.g., `https://app.yourdomain.com`. Same-origin requests and `https://*.run.app` are already permitted. |
-| `DATABASE_URL` | **Required** (unless using Cloud SQL discrete vars) | Standard PostgreSQL or Supabase Transaction Pooler URL; SSL (`rejectUnauthorized: false`) is enabled automatically for non-localhost hosts |
+| `DATABASE_URL` | **Required** (unless using Cloud SQL discrete vars) | Standard PostgreSQL or Supabase Transaction Pooler URL; SSL (`rejectUnauthorized: false`) is enabled automatically for non-localhost hosts, with TCP keepalive (`10s`) and idle client recycling (`20s`) configured in `src/db/index.ts` |
 | `DIRECT_URL` | Recommended for Supabase | Direct port-5432 PostgreSQL URL used when running `npm run db:push` |
 | `SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD` | Alternative to `DATABASE_URL` | Used automatically when deploying against Cloud SQL Unix sockets or discrete credentials |
 | `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_*` | Optional | Only required if enabling Google Sign-In. Note that `VITE_*` variables must be present at **build time** (`npm run build`) because Vite inlines them into `client/dist`. |
-| `GEMINI_API_KEY` | Optional | Enables server-side AI Task Decomposer (`POST /api/ai/decompose-task`). |
+| `GEMINI_API_KEY` | Optional | Enables server-side AI Task Decomposer (`POST /api/ai/decompose-task`) and the Voice & Text AI Assistant (`POST /api/ai/assistant`, strictly on `gemini-3.8-flash`). |
 | `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_ENDPOINT`, `STORAGE_REGION` | Recommended in multi-instance/ephemeral deploys | Enables direct-to-bucket Cloudflare R2 or AWS S3 presigned 15 MB attachments (configure bucket CORS for `PUT` from your app origin). When unset, falls back to signed Local Disk storage (`STORAGE_LOCAL_DIR`, default `./.data/uploads`). |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI`, `CALENDAR_TOKEN_SECRET`, `APP_PUBLIC_URL` | Optional | Enables Google Calendar OAuth2 sync and optional time-block write-back on `/schedule` (tokens are encrypted at rest with AES-256-GCM; `CALENDAR_TOKEN_SECRET` falls back to `JWT_SECRET`). Manual meetings and Glass-Box time-blocking work without these variables. |
 

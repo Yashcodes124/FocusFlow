@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../lib/errors.js";
+import { isTransientPgConnectionError } from "../../../src/db/index.js";
 
 function extractPgErrorCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
@@ -67,7 +68,22 @@ export function errorMiddleware(
     });
   }
 
-  console.error(`[API Error] ${req.method} ${req.originalUrl}:`, err);
+  if (isTransientPgConnectionError(err)) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(
+      `[API DB Retryable] ${req.method} ${req.originalUrl}: ${message}`,
+    );
+    return res.status(503).json({
+      success: false,
+      code: "DATABASE_UNAVAILABLE",
+      message: "Database connection was interrupted. Please retry your request.",
+    });
+  }
+
+  console.error(
+    `[API Error] ${req.method} ${req.originalUrl}:`,
+    err instanceof Error ? err.message : String(err),
+  );
 
   return res.status(500).json({
     success: false,
