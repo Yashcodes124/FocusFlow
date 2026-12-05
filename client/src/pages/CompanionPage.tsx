@@ -30,6 +30,7 @@ import {
 } from "../lib/sseClient";
 import { formatTimerClock } from "../utils/focusTimer";
 import { useToast } from "../context/toastContextValue";
+import { BrandMark } from "../components/ui/BrandMark";
 
 const INTERRUPTION_CHIPS: Array<{
   source: InterruptionSource;
@@ -396,22 +397,22 @@ export function CompanionPage() {
     return (
       <main
         data-testid="companion-expired-screen"
-        className="flex min-h-dvh flex-col items-center justify-center bg-zinc-950 px-5 py-10 text-zinc-100"
+        className="flex min-h-dvh flex-col items-center justify-center bg-[#0B0E12] px-5 py-10 text-slate-100"
       >
-        <div className="w-full max-w-md space-y-5 rounded-3xl border border-zinc-800 bg-zinc-900 p-7 text-center shadow-2xl">
+        <div className="w-full max-w-md space-y-5 rounded-2xl border border-[#232B37] bg-[#131820] p-7 text-center shadow-2xl">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
             <QrCode className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-semibold tracking-tight text-white">
+            <h1 className="text-xl font-bold tracking-tight text-white">
               Companion Link Expired
             </h1>
-            <p className="text-sm leading-relaxed text-zinc-400">
+            <p className="text-sm leading-relaxed text-slate-400">
               For your security, Focus Companion QR links expire after 2 hours
               and are scoped only to your active focus timer.
             </p>
           </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 text-left text-xs leading-5 text-zinc-300">
+          <div className="rounded-xl border border-[#232B37] bg-[#0B0E12]/80 p-4 text-left text-xs leading-5 text-slate-300">
             Open <strong className="text-white">FocusFlow → Focus</strong> on
             your desktop and click{" "}
             <strong className="text-teal-400">Mirror to Phone</strong> to scan a
@@ -427,35 +428,36 @@ export function CompanionPage() {
   const isPaused = activeSession?.state === "PAUSED";
   const capacity = state?.todayCapacity;
 
+  const ringRadius = 96;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference - (progressPct / 100) * ringCircumference;
+
   return (
     <div
       data-testid="companion-page"
-      className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-100 selection:bg-teal-500/30"
+      className="flex min-h-dvh flex-col bg-[#0B0E12] text-slate-100 selection:bg-teal-500/30"
     >
       {/* Compact Top Bar (<= 56px) */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/90 px-4 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#232B37] bg-[#0E1217]/95 px-4 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600/20 font-mono text-xs font-bold text-teal-400">
-            FF
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-white">
+          <BrandMark size="sm" showWordmark={false} />
+          <span className="font-display text-sm font-semibold tracking-tight text-white">
             Focus Companion
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <span
             data-testid="companion-sync-status"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-              sseStatus === "connected"
-                ? "border-emerald-800/80 bg-emerald-950/50 text-emerald-300"
-                : "border-zinc-800 bg-zinc-900 text-zinc-400"
+            className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+              sseStatus === "connected" ? "text-teal-400" : "text-slate-400"
             }`}
           >
             {sseStatus === "connected" ? (
-              <Wifi className="h-3 w-3" aria-hidden="true" />
+              <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <WifiOff className="h-3 w-3" aria-hidden="true" />
+              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             {sseStatus === "connected"
               ? "Live"
@@ -468,7 +470,7 @@ export function CompanionPage() {
             type="button"
             onClick={() => void refreshState(token)}
             aria-label="Refresh companion state"
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-white"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#181E28] hover:text-white"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -480,7 +482,7 @@ export function CompanionPage() {
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2.5 rounded-2xl border border-rose-800/70 bg-rose-950/50 px-4 py-3 text-xs font-medium text-rose-200"
+            className="flex items-center gap-2.5 rounded-xl border border-rose-800/70 bg-rose-950/50 px-4 py-3 text-xs font-medium text-rose-200"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1">{error}</span>
@@ -488,7 +490,7 @@ export function CompanionPage() {
         )}
 
         {loading ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-zinc-400">
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-slate-400">
             <Loader2
               className="h-7 w-7 animate-spin text-teal-400"
               aria-hidden="true"
@@ -496,70 +498,114 @@ export function CompanionPage() {
             <p className="text-sm">Syncing focus timer…</p>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col justify-center gap-6">
+          <div className="flex flex-1 flex-col justify-center gap-5">
             {/* Desk Timer Display */}
             <section
               aria-label="Active focus timer"
-              className="rounded-3xl border border-zinc-800 bg-zinc-900/90 p-6 text-center shadow-xl sm:p-8"
+              className="rounded-2xl border border-[#232B37] bg-[#131820] p-6 text-center shadow-2xl sm:p-8"
             >
               {/* Active State Label */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-zinc-700/80 bg-zinc-950/70 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-teal-300">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-teal-400">
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 <span data-testid="companion-state-label">{stateLabel}</span>
               </div>
 
-              {/* Large Tabular Clock */}
-              <div
-                data-testid="companion-timer-readout"
-                className={`mt-5 font-mono text-6xl font-bold tracking-tight tabular-nums sm:text-7xl ${
-                  isPaused
-                    ? "text-amber-300"
-                    : isRunning
-                      ? "text-white"
-                      : "text-zinc-500"
-                }`}
-              >
-                {activeSession ? formatTimerClock(remainingSec) : "00:00"}
+              {/* Precision Radial Chronometer Ring + Tabular Clock */}
+              <div className="relative mx-auto mt-5 flex h-[220px] w-[220px] items-center justify-center">
+                <svg
+                  viewBox="0 0 220 220"
+                  className="h-full w-full -rotate-90"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#1E2633"
+                    strokeWidth="6"
+                  />
+                  {Array.from({ length: 12 }, (_, idx) => {
+                    const angle = (idx * 30 * Math.PI) / 180;
+                    const x1 = 110 + Math.cos(angle) * 82;
+                    const y1 = 110 + Math.sin(angle) * 82;
+                    const x2 = 110 + Math.cos(angle) * 86;
+                    const y2 = 110 + Math.sin(angle) * 86;
+                    return (
+                      <line
+                        key={idx}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="#2C3646"
+                        strokeWidth={idx % 3 === 0 ? "2" : "1"}
+                        strokeLinecap="round"
+                      />
+                    );
+                  })}
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={
+                      isPaused
+                        ? "#F59E0B"
+                        : activeSession
+                          ? "#14B8A6"
+                          : "#2C3646"
+                    }
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={activeSession ? ringOffset : ringCircumference}
+                    className="transition-[stroke-dashoffset] duration-500 ease-out"
+                  />
+                </svg>
+
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <div
+                    data-testid="companion-timer-readout"
+                    className={`font-mono text-5xl font-bold tracking-tight tabular-nums ${
+                      isPaused
+                        ? "text-amber-300"
+                        : isRunning
+                          ? "text-white"
+                          : "text-slate-500"
+                    }`}
+                  >
+                    {activeSession ? formatTimerClock(remainingSec) : "00:00"}
+                  </div>
+                  {activeSession && (
+                    <span className="mt-1.5 font-mono text-[11px] tabular-nums text-slate-400">
+                      {progressPct}% ·{" "}
+                      {Math.round(activeSession.plannedDurationSec / 60)}m block
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Linked Task Title */}
               <p
                 data-testid="companion-task-title"
-                className="mt-3 text-base font-medium text-zinc-200 sm:text-lg"
+                className="mt-4 text-base font-medium text-slate-100 sm:text-lg"
               >
                 {activeSession
                   ? activeSession.task?.title || "Unlinked Deep Work Session"
                   : "No active focus block"}
               </p>
 
-              {/* Progress Track */}
-              {activeSession ? (
-                <div className="mt-5 space-y-2">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isPaused ? "bg-amber-400" : "bg-teal-500"
-                      }`}
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between font-mono text-xs tabular-nums text-zinc-400">
-                    <span>{progressPct}% elapsed</span>
-                    <span>
-                      {Math.round(activeSession.plannedDurationSec / 60)}m block
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs leading-5 text-zinc-400">
+              {!activeSession && (
+                <p className="mt-2 text-xs leading-5 text-slate-400">
                   Start a Pomodoro session on desktop FocusFlow and it will
                   appear here instantly.
                 </p>
               )}
 
-              {/* Thumb-Friendly Primary Controls (min-h-12 / >= 48px) */}
+              {/* Thumb-Friendly Primary Controls (min-h-[52px]) */}
               {activeSession && (
-                <div className="mt-7 space-y-3">
+                <div className="mt-6 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     {isRunning ? (
                       <button
@@ -567,7 +613,7 @@ export function CompanionPage() {
                         disabled={actionBusy}
                         onClick={() => setPauseDrawerOpen((open) => !open)}
                         data-testid="companion-pause-btn"
-                        className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 text-sm font-semibold text-zinc-950 transition-transform active:scale-[0.98] disabled:opacity-50"
+                        className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-sm font-semibold text-slate-950 transition-transform active:scale-[0.98] disabled:opacity-50"
                       >
                         <Pause className="h-4 w-4" aria-hidden="true" />
                         Pause
@@ -578,7 +624,7 @@ export function CompanionPage() {
                         disabled={actionBusy}
                         onClick={() => void handleResume()}
                         data-testid="companion-resume-btn"
-                        className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-teal-500 px-4 text-sm font-semibold text-zinc-950 transition-transform active:scale-[0.98] disabled:opacity-50"
+                        className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-500 px-4 text-sm font-semibold text-slate-950 transition-transform active:scale-[0.98] disabled:opacity-50"
                       >
                         <Play className="h-4 w-4" aria-hidden="true" />
                         Resume
@@ -590,7 +636,7 @@ export function CompanionPage() {
                       disabled={actionBusy}
                       onClick={() => void handleComplete()}
                       data-testid="companion-complete-btn"
-                      className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-700/70 bg-emerald-600/20 px-4 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-600/30 active:scale-[0.98] disabled:opacity-50"
+                      className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-emerald-700/70 bg-emerald-600/20 px-4 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-600/30 active:scale-[0.98] disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       Complete
@@ -601,17 +647,17 @@ export function CompanionPage() {
                   {pauseDrawerOpen && isRunning && (
                     <div
                       data-testid="companion-interruption-drawer"
-                      className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-4 text-left"
+                      className="space-y-3 rounded-xl border border-[#232B37] bg-[#0B0E12]/90 p-4 text-left"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-zinc-200">
+                        <span className="text-xs font-semibold text-slate-200">
                           Log Interruption &amp; Pause
                         </span>
                         <button
                           type="button"
                           onClick={() => setPauseDrawerOpen(false)}
                           aria-label="Close pause options"
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-[#181E28] hover:text-white"
                         >
                           <X className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -628,10 +674,10 @@ export function CompanionPage() {
                                 setSelectedSource(active ? null : chip.source)
                               }
                               data-testid={`interruption-chip-${chip.source}`}
-                              className={`min-h-[44px] cursor-pointer rounded-xl border px-3 text-xs font-medium transition-colors ${
+                              className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors ${
                                 active
                                   ? "border-amber-400 bg-amber-500/20 text-amber-200"
-                                  : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700"
+                                  : "border-[#232B37] bg-[#131820] text-slate-300 hover:border-slate-600"
                               }`}
                             >
                               {chip.label}
@@ -646,7 +692,7 @@ export function CompanionPage() {
                         onChange={(e) => setPauseNote(e.target.value)}
                         placeholder="Optional note (e.g. standup sync)…"
                         maxLength={200}
-                        className="min-h-[44px] w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-sm text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
+                        className="min-h-[44px] w-full rounded-lg border border-[#232B37] bg-[#131820] px-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                       />
 
                       <div className="flex gap-2">
@@ -655,7 +701,7 @@ export function CompanionPage() {
                           disabled={actionBusy}
                           onClick={() => void handleConfirmPause()}
                           data-testid="companion-confirm-pause-btn"
-                          className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center rounded-xl bg-amber-500 px-4 text-xs font-semibold text-zinc-950 disabled:opacity-50"
+                          className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center rounded-lg bg-amber-500 px-4 text-xs font-semibold text-slate-950 disabled:opacity-50"
                         >
                           {selectedSource
                             ? "Log & Pause Timer"
@@ -672,11 +718,11 @@ export function CompanionPage() {
             {capacity && (
               <section
                 aria-label="Today's focus capacity"
-                className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 px-4 py-3.5 text-xs"
+                className="flex items-center justify-between gap-4 rounded-xl border border-[#232B37] bg-[#131820]/80 px-4 py-3.5 text-xs"
               >
                 <div>
-                  <p className="font-medium text-zinc-300">Today&apos;s Focus</p>
-                  <p className="mt-0.5 font-mono tabular-nums text-zinc-400">
+                  <p className="font-medium text-slate-200">Today&apos;s Focus</p>
+                  <p className="mt-0.5 font-mono tabular-nums text-slate-400">
                     {capacity.completedTodayMinutes}m /{" "}
                     {capacity.dailyBudgetMinutes}m budget
                   </p>
@@ -685,7 +731,7 @@ export function CompanionPage() {
                   <span className="font-mono text-sm font-semibold tabular-nums text-teal-400">
                     {Math.round(capacity.utilizationPct)}%
                   </span>
-                  <p className="text-[11px] text-zinc-500">planned load</p>
+                  <p className="text-[11px] text-slate-500">planned load</p>
                 </div>
               </section>
             )}
@@ -696,16 +742,16 @@ export function CompanionPage() {
               state.openTodayTasks.length > 0 && (
                 <section
                   aria-label="Open tasks due today"
-                  className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-4"
+                  className="rounded-xl border border-[#232B37] bg-[#131820]/70 p-4"
                 >
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Today&apos;s Queue ({state.openTodayTasks.length})
                   </h2>
-                  <ul className="mt-2.5 divide-y divide-zinc-800/70">
+                  <ul className="mt-2.5 divide-y divide-[#232B37]">
                     {state.openTodayTasks.slice(0, 4).map((t) => (
                       <li
                         key={t.id}
-                        className="truncate py-2 text-sm text-zinc-200"
+                        className="truncate py-2 text-sm text-slate-200"
                       >
                         {t.title}
                       </li>
@@ -719,10 +765,10 @@ export function CompanionPage() {
         {/* Quick Capture to Inbox (Thumb Zone Anchor) */}
         <section
           aria-label="Quick capture to inbox"
-          className="rounded-3xl border border-zinc-800 bg-zinc-900 p-4 shadow-lg"
+          className="rounded-2xl border border-[#232B37] bg-[#131820] p-4 shadow-lg"
         >
           <div className="mb-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
               <Inbox className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
               <span>Quick Capture to Inbox</span>
             </div>
@@ -736,7 +782,7 @@ export function CompanionPage() {
               className={`min-h-[32px] cursor-pointer rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
                 capturePriority === "HIGH"
                   ? "border-rose-500/70 bg-rose-500/20 text-rose-200"
-                  : "border-zinc-700 bg-zinc-950 text-zinc-400"
+                  : "border-[#232B37] bg-[#0B0E12] text-slate-400"
               }`}
             >
               {capturePriority === "HIGH" ? "High priority" : "Normal"}
@@ -747,7 +793,7 @@ export function CompanionPage() {
             <div
               role="status"
               data-testid="companion-capture-confirmation"
-              className="mb-2.5 flex items-center gap-2 rounded-xl border border-emerald-800/70 bg-emerald-950/60 px-3 py-2 text-xs font-medium text-emerald-300"
+              className="mb-2.5 flex items-center gap-2 rounded-lg border border-emerald-800/70 bg-emerald-950/60 px-3 py-2 text-xs font-medium text-emerald-300"
             >
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{captureBanner}</span>
@@ -766,14 +812,14 @@ export function CompanionPage() {
               placeholder="Offload a stray thought without breaking focus…"
               maxLength={140}
               data-testid="companion-capture-input"
-              className="min-h-[48px] flex-1 rounded-2xl border border-zinc-700 bg-zinc-950 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
+              className="min-h-[48px] flex-1 rounded-xl border border-[#232B37] bg-[#0B0E12] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-teal-500 focus:outline-none"
             />
             <button
               type="submit"
               disabled={capturing || !captureTitle.trim()}
               aria-label="Capture task to inbox"
               data-testid="companion-capture-submit"
-              className="flex min-h-[48px] min-w-[48px] shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-teal-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-teal-500 disabled:opacity-45"
+              className="flex min-h-[48px] min-w-[48px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-teal-500 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-teal-400 disabled:opacity-45"
             >
               {capturing ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

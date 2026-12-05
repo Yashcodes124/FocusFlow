@@ -7,12 +7,15 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Code2,
   Copy,
   ExternalLink,
   Gauge,
   Mail,
   Plus,
   RefreshCw,
+  SlidersHorizontal,
+  Tags,
   Trash2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -407,721 +410,802 @@ export function SettingsPage() {
     }
   };
 
+  const SETTINGS_SECTIONS = [
+    { id: "settings-profile", label: "Profile & Focus", icon: SlidersHorizontal },
+    { id: "settings-velocity", label: "Velocity & Peak Hours", icon: Gauge },
+    { id: "settings-calendar", label: "Calendar & Reminders", icon: Calendar },
+    { id: "settings-integrations", label: "Developer & MCP", icon: Code2 },
+    { id: "settings-taxonomy", label: "Categories & Tags", icon: Tags },
+  ] as const;
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+    <div className="space-y-6">
+      <header className="border-b border-line pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
           Settings
         </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Manage your profile, default Pomodoro durations, and task organization.
+        <p className="mt-1 text-sm text-ink-secondary">
+          Manage your profile, focus durations, personal velocity calibration,
+          integrations, and task organization.
         </p>
-      </div>
+
+        {/* Compact Mobile / Tablet Section Jump Bar */}
+        <nav
+          aria-label="Settings sections"
+          className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+        >
+          {SETTINGS_SECTIONS.map((sec) => {
+            const Icon = sec.icon;
+            return (
+              <a
+                key={sec.id}
+                href={`#${sec.id}`}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink"
+              >
+                <Icon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                {sec.label}
+              </a>
+            );
+          })}
+        </nav>
+      </header>
 
       {error && <ErrorBanner message={error} />}
 
       {profileSaved && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+          className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Preferences saved.</span>
         </div>
       )}
 
-      {/* Profile & Focus Defaults */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          Profile &amp; focus preferences
-        </h2>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Signed in as {user?.email}
-        </p>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Desktop Sticky Section Navigation Rail */}
+        <aside className="hidden lg:col-span-3 lg:block">
+          <nav
+            aria-label="Settings navigation"
+            className="sticky top-20 space-y-1"
+          >
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              Sections
+            </p>
+            {SETTINGS_SECTIONS.map((sec) => {
+              const Icon = sec.icon;
+              return (
+                <a
+                  key={sec.id}
+                  href={`#${sec.id}`}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                >
+                  <Icon
+                    className="h-4 w-4 shrink-0 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{sec.label}</span>
+                </a>
+              );
+            })}
+          </nav>
+        </aside>
 
-        <form
-          onSubmit={handleSubmit(onSaveProfile)}
-          className="mt-5 space-y-5"
-          noValidate
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <InputField
-              label="Display name"
-              error={errors.name?.message}
-              {...register("name")}
-            />
+        {/* Main Settings Content Column */}
+        <div className="space-y-8 lg:col-span-9">
+          {/* Profile & Focus Defaults */}
+          <section
+            id="settings-profile"
+            className="surface-card scroll-mt-20 rounded-xl p-6"
+          >
+            <h2 className="text-base font-semibold text-ink">
+              Profile &amp; focus preferences
+            </h2>
+            <p className="mt-1 text-xs text-ink-secondary">
+              Signed in as <span className="font-mono">{user?.email}</span>
+            </p>
 
-            <SelectField
-              label="Appearance"
-              error={errors.theme?.message}
-              {...register("theme")}
+            <form
+              onSubmit={handleSubmit(onSaveProfile)}
+              className="mt-5 space-y-5"
+              noValidate
             >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </SelectField>
-          </div>
-
-          <InputField
-            label="Timezone (IANA)"
-            helperText="Used for accurate daily habit streaks and dashboard dates."
-            error={errors.timezone?.message}
-            {...register("timezone")}
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <InputField
-              label="Focus length (min)"
-              type="number"
-              min={5}
-              max={120}
-              error={errors.focusDurationMinutes?.message}
-              {...register("focusDurationMinutes")}
-            />
-            <InputField
-              label="Short break (min)"
-              type="number"
-              min={1}
-              max={30}
-              error={errors.shortBreakMinutes?.message}
-              {...register("shortBreakMinutes")}
-            />
-            <InputField
-              label="Long break (min)"
-              type="number"
-              min={5}
-              max={60}
-              error={errors.longBreakMinutes?.message}
-              {...register("longBreakMinutes")}
-            />
-          </div>
-
-          {/* Daily Focus Budget (minutes) */}
-          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div className="w-full sm:max-w-[220px]">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <InputField
-                  label="Daily focus budget (min)"
+                  label="Display name"
+                  error={errors.name?.message}
+                  {...register("name")}
+                />
+
+                <SelectField
+                  label="Appearance"
+                  error={errors.theme?.message}
+                  {...register("theme")}
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </SelectField>
+              </div>
+
+              <InputField
+                label="Timezone (IANA)"
+                helperText="Used for accurate daily habit streaks and dashboard dates."
+                error={errors.timezone?.message}
+                {...register("timezone")}
+              />
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <InputField
+                  label="Focus length (min)"
                   type="number"
-                  min={30}
-                  max={720}
-                  helperText="Used to guard against daily overcommitment (30–720m)."
-                  error={errors.dailyFocusBudgetMinutes?.message}
-                  data-testid="daily-focus-budget-input"
-                  {...register("dailyFocusBudgetMinutes")}
+                  min={5}
+                  max={120}
+                  error={errors.focusDurationMinutes?.message}
+                  {...register("focusDurationMinutes")}
+                />
+                <InputField
+                  label="Short break (min)"
+                  type="number"
+                  min={1}
+                  max={30}
+                  error={errors.shortBreakMinutes?.message}
+                  {...register("shortBreakMinutes")}
+                />
+                <InputField
+                  label="Long break (min)"
+                  type="number"
+                  min={5}
+                  max={60}
+                  error={errors.longBreakMinutes?.message}
+                  {...register("longBreakMinutes")}
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:pb-6">
-                {BUDGET_PRESETS.map((preset) => {
-                  const active = watchedBudget === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() =>
-                        setValue("dailyFocusBudgetMinutes", preset, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      }
-                      className={`min-h-[34px] cursor-pointer rounded-md border px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
-                        active
-                          ? "border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                      }`}
-                    >
-                      {preset}m
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+              {/* Daily Focus Budget (minutes) */}
+              <div className="rounded-lg border border-line bg-subtle/60 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="w-full sm:max-w-[220px]">
+                    <InputField
+                      label="Daily focus budget (min)"
+                      type="number"
+                      min={30}
+                      max={720}
+                      helperText="Used to guard against daily overcommitment (30–720m)."
+                      error={errors.dailyFocusBudgetMinutes?.message}
+                      data-testid="daily-focus-budget-input"
+                      {...register("dailyFocusBudgetMinutes")}
+                    />
+                  </div>
 
-          {/* Working Hours (Schedule Timeline Window) */}
-          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40">
-            <div className="mb-3">
-              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                Working hours
-              </p>
-              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                Defines the visible day timeline window and auto-plan scheduling bounds.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <SelectField
-                label="Workday start hour"
-                error={errors.workdayStartHour?.message}
-                data-testid="workday-start-hour-select"
-                {...register("workdayStartHour", { valueAsNumber: true })}
-              >
-                {Array.from({ length: 23 }, (_, hour) => (
-                  <option key={hour} value={hour}>
-                    {formatHour12(hour)}
-                  </option>
-                ))}
-              </SelectField>
-
-              <SelectField
-                label="Workday end hour"
-                error={errors.workdayEndHour?.message}
-                data-testid="workday-end-hour-select"
-                {...register("workdayEndHour", { valueAsNumber: true })}
-              >
-                {Array.from({ length: 23 }, (_, idx) => {
-                  const hour = idx + 1;
-                  return (
-                    <option key={hour} value={hour}>
-                      {formatHour12(hour)}
-                    </option>
-                  );
-                })}
-              </SelectField>
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <Button type="submit" loading={isSubmitting}>
-              Save preferences
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      {/* Personal Velocity & Peak Focus Hours Card */}
-      <section
-        aria-labelledby="velocity-profile-heading"
-        data-testid="velocity-profile-card"
-        className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2
-              id="velocity-profile-heading"
-              className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100"
-            >
-              <Gauge
-                className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                aria-hidden="true"
-              />
-              Personal velocity &amp; peak focus hours
-            </h2>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Learned from completed timed tasks and focus sessions to calibrate
-              estimates and daily capacity.
-            </p>
-          </div>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            loading={recomputingVelocity}
-            onClick={handleRecomputeVelocity}
-            data-testid="recalculate-velocity-btn"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Recalculate Velocity
-          </Button>
-        </div>
-
-        {velocityLoading && !velocityProfile ? (
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="h-24 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
-            <div className="h-24 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
-          </div>
-        ) : velocityProfile ? (
-          <div className="mt-5 space-y-5">
-            {/* Global Multiplier & Confidence */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  Global velocity multiplier
-                </p>
-                <div className="mt-1.5 flex items-baseline gap-2.5">
-                  <span
-                    data-testid="global-velocity-multiplier"
-                    className="font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100"
-                  >
-                    {velocityProfile.global.multiplier.toFixed(2)}x
-                  </span>
-                  <span
-                    className={`text-xs font-medium ${CONFIDENCE_META[velocityProfile.global.confidence].className}`}
-                  >
-                    {CONFIDENCE_META[velocityProfile.global.confidence].label} confidence
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  {velocityProfile.global.sampleCount > 0 ? (
-                    <>
-                      Based on{" "}
-                      <span className="font-mono tabular-nums">
-                        {velocityProfile.global.sampleCount}
-                      </span>{" "}
-                      completed timed{" "}
-                      {velocityProfile.global.sampleCount === 1
-                        ? "task"
-                        : "tasks"}{" "}
-                      (avg{" "}
-                      <span className="font-mono tabular-nums">
-                        {velocityProfile.global.avgEstimatedPomodoros.toFixed(1)}
-                      </span>{" "}
-                      est →{" "}
-                      <span className="font-mono tabular-nums">
-                        {velocityProfile.global.avgActualPomodoros.toFixed(1)}
-                      </span>{" "}
-                      actual Pom).
-                    </>
-                  ) : (
-                    "Complete 2+ tasks with timed focus sessions to build your personal multiplier."
-                  )}
-                </p>
-              </div>
-
-              {/* Peak Focus Hours Summary */}
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Peak focus hours
-                </p>
-                {velocityProfile.peakHours.length > 0 ? (
-                  <div className="mt-2.5 space-y-2">
-                    {velocityProfile.peakHours.map((hour) => {
-                      const bucket = velocityProfile.chronotype.find(
-                        (item) => item.hour === hour,
-                      );
-                      const pct = bucket
-                        ? Math.round(bucket.completionRate * 100)
-                        : 100;
+                  <div className="flex flex-wrap items-center gap-1.5 sm:pb-6">
+                    {BUDGET_PRESETS.map((preset) => {
+                      const active = watchedBudget === preset;
                       return (
-                        <div key={hour} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-mono font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                              {formatHour12(hour)}
-                            </span>
-                            <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                              {pct}% completion
-                              {bucket
-                                ? ` · ${bucket.completedCount} ${
-                                    bucket.completedCount === 1
-                                      ? "session"
-                                      : "sessions"
-                                  }`
-                                : ""}
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                            <div
-                              className="h-full rounded-full bg-teal-700 dark:bg-teal-600"
-                              style={{ width: `${Math.min(100, Math.max(8, pct))}%` }}
-                            />
-                          </div>
-                        </div>
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() =>
+                            setValue("dailyFocusBudgetMinutes", preset, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
+                          }
+                          className={`min-h-[34px] cursor-pointer rounded-md border px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
+                            active
+                              ? "border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-500 dark:text-slate-950"
+                              : "border-line-strong bg-surface text-ink-secondary hover:bg-surface-hover hover:text-ink"
+                          }`}
+                        >
+                          {preset}m
+                        </button>
                       );
                     })}
                   </div>
-                ) : (
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    Not enough session history yet. Finish at least 2 focus
-                    sessions in an hour block to surface your peak focus windows.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Per-category Multiplier Breakdown */}
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                Velocity by category
-              </h3>
-              {velocityProfile.byCategory.length > 0 ? (
-                <div className="mt-2.5 divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-                  {velocityProfile.byCategory.map((cat) => (
-                    <div
-                      key={cat.categoryId ?? cat.categoryName}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                          {cat.categoryName}
-                        </span>
-                        <span
-                          className={`text-xs ${CONFIDENCE_META[cat.confidence].className}`}
-                        >
-                          · {CONFIDENCE_META[cat.confidence].label}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                          {cat.multiplier.toFixed(2)}x
-                        </span>
-                        <span className="text-zinc-400" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-zinc-500 dark:text-zinc-400">
-                          {cat.sampleCount}{" "}
-                          {cat.sampleCount === 1 ? "task" : "tasks"}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
                 </div>
-              ) : (
-                <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                  Category-specific multipliers appear automatically once you
-                  complete timed tasks tagged with a category.
-                </p>
-              )}
-            </div>
-          </div>
-        ) : (
-          <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-            Velocity data is temporarily unavailable. Click Recalculate Velocity
-            to refresh.
-          </p>
-        )}
-      </section>
+              </div>
 
-      {/* Calendar Feed & Email Reminders Card */}
-      <section
-        aria-labelledby="calendar-reminders-heading"
-        data-testid="calendar-reminders-settings-card"
-        className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2
-              id="calendar-reminders-heading"
-              className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100"
-            >
-              <Calendar
-                className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                aria-hidden="true"
-              />
-              <span>Calendar sync &amp; email reminders</span>
-            </h2>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Subscribe with 1 click in Google Calendar, Apple, or Outlook, and
-              control clean opt-in email reminders &amp; morning briefings.
-            </p>
-          </div>
-        </div>
+              {/* Working Hours (Schedule Timeline Window) */}
+              <div className="rounded-lg border border-line bg-subtle/60 p-4">
+                <div className="mb-3">
+                  <p className="text-sm font-medium text-ink">Working hours</p>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    Defines the visible day timeline window and auto-plan
+                    scheduling bounds.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <SelectField
+                    label="Workday start hour"
+                    error={errors.workdayStartHour?.message}
+                    data-testid="workday-start-hour-select"
+                    {...register("workdayStartHour", { valueAsNumber: true })}
+                  >
+                    {Array.from({ length: 23 }, (_, hour) => (
+                      <option key={hour} value={hour}>
+                        {formatHour12(hour)}
+                      </option>
+                    ))}
+                  </SelectField>
 
-        <form onSubmit={handleSaveNotifPrefs} className="mt-5 space-y-5">
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-zinc-50/70 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                <Mail
-                  className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
-                  aria-hidden="true"
-                />
-                <span>Enable opt-in email reminders &amp; morning briefing</span>
-              </p>
-              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                Only tasks where you explicitly opt into email reminders will send
-                clean, focused alerts with a Google Calendar &amp; .ics option.
-              </p>
-            </div>
-            <label className="relative inline-flex shrink-0 cursor-pointer items-center">
-              <input
-                type="checkbox"
-                checked={emailRemindersEnabled}
-                onChange={(e) => setEmailRemindersEnabled(e.target.checked)}
-                aria-label="Enable email reminders"
-                className="peer sr-only"
-              />
-              <span className="h-6 w-11 rounded-full bg-zinc-300 transition-colors peer-checked:bg-teal-700 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-600 peer-focus-visible:ring-offset-2 dark:bg-zinc-700 dark:peer-checked:bg-teal-500" />
-              <span className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-5" />
-            </label>
-          </div>
+                  <SelectField
+                    label="Workday end hour"
+                    error={errors.workdayEndHour?.message}
+                    data-testid="workday-end-hour-select"
+                    {...register("workdayEndHour", { valueAsNumber: true })}
+                  >
+                    {Array.from({ length: 23 }, (_, idx) => {
+                      const hour = idx + 1;
+                      return (
+                        <option key={hour} value={hour}>
+                          {formatHour12(hour)}
+                        </option>
+                      );
+                    })}
+                  </SelectField>
+                </div>
+              </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="daily-digest-hour"
-                className="flex items-center gap-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-200"
-              >
-                <Mail className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-                <span>Daily morning briefing hour</span>
-              </label>
-              <select
-                id="daily-digest-hour"
-                value={dailyDigestHour}
-                onChange={(e) =>
-                  setDailyDigestHour(Number.parseInt(e.target.value, 10))
-                }
-                className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 font-mono text-sm tabular-nums text-zinc-900 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-              >
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <option key={hour} value={hour}>
-                    {String(hour).padStart(2, "0")}:00
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div className="flex justify-end border-t border-line pt-4">
+                <Button type="submit" variant="accent" loading={isSubmitting}>
+                  Save preferences
+                </Button>
+              </div>
+            </form>
+          </section>
 
-            <InputField
-              label="Reminder timezone (IANA)"
-              value={notifTimezone}
-              onChange={(e) => setNotifTimezone(e.target.value)}
-              placeholder="UTC or America/New_York"
-            />
-          </div>
-
-          {/* Personal Subscribable Calendar Feed & 1-Click Google Calendar */}
-          <div className="space-y-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Personal Velocity & Peak Focus Hours Card */}
+          <section
+            id="settings-velocity"
+            aria-labelledby="velocity-profile-heading"
+            data-testid="velocity-profile-card"
+            className="surface-card scroll-mt-20 rounded-xl p-6"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                  <Calendar
-                    className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400"
-                    aria-hidden="true"
-                  />
-                  <span>Personal Calendar Feed</span>
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Subscribe directly in Google Calendar or copy the private iCal
-                  URL for Apple Calendar &amp; Outlook (includes 15m VALARM alerts).
+                <h2
+                  id="velocity-profile-heading"
+                  className="flex items-center gap-2 text-base font-semibold text-ink"
+                >
+                  <Gauge className="h-4 w-4 text-brand" aria-hidden="true" />
+                  Personal velocity &amp; peak focus hours
+                </h2>
+                <p className="mt-1 text-xs text-ink-secondary">
+                  Learned from completed timed tasks and focus sessions to
+                  calibrate estimates and daily capacity.
                 </p>
               </div>
+
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="sm"
-                loading={rotatingToken}
-                onClick={handleRotateFeedToken}
+                loading={recomputingVelocity}
+                onClick={handleRecomputeVelocity}
+                data-testid="recalculate-velocity-btn"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Rotate link
+                Recalculate Velocity
               </Button>
             </div>
 
-            {/* 1-Click Calendar Actions */}
-            {webcalFeedUrl && (
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={buildGoogleCalendarSubscribeUrl(webcalFeedUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="google-calendar-subscribe-link"
-                  className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap dark:bg-teal-600 dark:hover:bg-teal-500"
-                >
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add to Google Calendar</span>
-                  <ExternalLink className="h-3 w-3 opacity-80" aria-hidden="true" />
-                </a>
-                <a
-                  href={webcalFeedUrl}
-                  data-testid="webcal-open-link"
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-50 whitespace-nowrap dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <Calendar className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-                  <span>Open in Apple / Outlook</span>
-                </a>
+            {velocityLoading && !velocityProfile ? (
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="h-24 animate-pulse rounded-lg bg-subtle" />
+                <div className="h-24 animate-pulse rounded-lg bg-subtle" />
               </div>
-            )}
+            ) : velocityProfile ? (
+              <div className="mt-5 space-y-5">
+                {/* Global Multiplier & Confidence */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-lg border border-line bg-subtle/60 p-4">
+                    <p className="text-xs font-medium text-ink-muted">
+                      Global velocity multiplier
+                    </p>
+                    <div className="mt-1.5 flex items-baseline gap-2.5">
+                      <span
+                        data-testid="global-velocity-multiplier"
+                        className="font-mono text-2xl font-semibold tabular-nums text-ink"
+                      >
+                        {velocityProfile.global.multiplier.toFixed(2)}x
+                      </span>
+                      <span
+                        className={`text-xs font-medium ${CONFIDENCE_META[velocityProfile.global.confidence].className}`}
+                      >
+                        {CONFIDENCE_META[velocityProfile.global.confidence].label}{" "}
+                        confidence
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-ink-secondary">
+                      {velocityProfile.global.sampleCount > 0 ? (
+                        <>
+                          Based on{" "}
+                          <span className="font-mono tabular-nums">
+                            {velocityProfile.global.sampleCount}
+                          </span>{" "}
+                          completed timed{" "}
+                          {velocityProfile.global.sampleCount === 1
+                            ? "task"
+                            : "tasks"}{" "}
+                          (avg{" "}
+                          <span className="font-mono tabular-nums">
+                            {velocityProfile.global.avgEstimatedPomodoros.toFixed(
+                              1,
+                            )}
+                          </span>{" "}
+                          est →{" "}
+                          <span className="font-mono tabular-nums">
+                            {velocityProfile.global.avgActualPomodoros.toFixed(1)}
+                          </span>{" "}
+                          actual Pom).
+                        </>
+                      ) : (
+                        "Complete 2+ tasks with timed focus sessions to build your personal multiplier."
+                      )}
+                    </p>
+                  </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label htmlFor="calendar-feed-url" className="sr-only">
-                Personal Calendar Feed URL
-              </label>
-              <input
-                id="calendar-feed-url"
-                type="text"
-                readOnly
-                value={webcalFeedUrl || "Loading personal feed URL…"}
-                className="min-h-[40px] flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 font-mono text-xs text-zinc-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
-              />
-              <motion.button
-                type="button"
-                whileTap={TACTILE_TAP}
-                disabled={!webcalFeedUrl}
-                onClick={() => handleCopyFeedUrl("webcal")}
-                data-testid="copy-webcal-btn"
-                className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  {copiedFeedKind === "webcal" ? (
-                    <motion.span
-                      key="copied"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={{ duration: 0.16, ease: FOCUS_EASE }}
-                      className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copied
-                    </motion.span>
+                  {/* Peak Focus Hours Summary */}
+                  <div className="rounded-lg border border-line bg-subtle/60 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      Peak focus hours
+                    </p>
+                    {velocityProfile.peakHours.length > 0 ? (
+                      <div className="mt-2.5 space-y-2">
+                        {velocityProfile.peakHours.map((hour) => {
+                          const bucket = velocityProfile.chronotype.find(
+                            (item) => item.hour === hour,
+                          );
+                          const pct = bucket
+                            ? Math.round(bucket.completionRate * 100)
+                            : 100;
+                          return (
+                            <div key={hour} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-mono font-medium tabular-nums text-ink">
+                                  {formatHour12(hour)}
+                                </span>
+                                <span className="font-mono tabular-nums text-ink-secondary">
+                                  {pct}% completion
+                                  {bucket
+                                    ? ` · ${bucket.completedCount} ${
+                                        bucket.completedCount === 1
+                                          ? "session"
+                                          : "sessions"
+                                      }`
+                                    : ""}
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+                                <div
+                                  className="h-full rounded-full bg-teal-700 dark:bg-teal-500"
+                                  style={{
+                                    width: `${Math.min(100, Math.max(8, pct))}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
+                        Not enough session history yet. Finish at least 2 focus
+                        sessions in an hour block to surface your peak focus
+                        windows.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Per-category Multiplier Breakdown */}
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Velocity by category
+                  </h3>
+                  {velocityProfile.byCategory.length > 0 ? (
+                    <div className="mt-2.5 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+                      {velocityProfile.byCategory.map((cat) => (
+                        <div
+                          key={cat.categoryId ?? cat.categoryName}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-ink">
+                              {cat.categoryName}
+                            </span>
+                            <span
+                              className={`text-xs ${CONFIDENCE_META[cat.confidence].className}`}
+                            >
+                              · {CONFIDENCE_META[cat.confidence].label}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+                            <span className="font-semibold text-ink">
+                              {cat.multiplier.toFixed(2)}x
+                            </span>
+                            <span className="text-ink-muted" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-ink-secondary">
+                              {cat.sampleCount}{" "}
+                              {cat.sampleCount === 1 ? "task" : "tasks"}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   ) : (
-                    <motion.span
-                      key="copy"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={{ duration: 0.16, ease: FOCUS_EASE }}
-                      className="inline-flex items-center gap-1.5"
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copy webcal URL
-                    </motion.span>
+                    <p className="mt-2 text-xs text-ink-secondary">
+                      Category-specific multipliers appear automatically once you
+                      complete timed tasks tagged with a category.
+                    </p>
                   )}
-                </AnimatePresence>
-              </motion.button>
-              <button
-                type="button"
-                disabled={!httpFeedUrl}
-                onClick={() => handleCopyFeedUrl("https")}
-                className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-              >
-                {copiedFeedKind === "https" ? "Copied HTTPS" : "Copy HTTPS"}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <Button type="submit" loading={savingNotif}>
-              Save reminder settings
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      {/* Developer & Integrations Hub */}
-      <IntegrationsPanel />
-
-      {/* Categories & Tags Management */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-            Categories
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Group tasks and notes by area of responsibility.
-          </p>
-
-          <form onSubmit={handleAddCategory} className="mt-4 space-y-3">
-            <div className="flex gap-2">
-              <label htmlFor="new-category-input" className="sr-only">
-                New category name
-              </label>
-              <input
-                id="new-category-input"
-                type="text"
-                value={newCategoryName}
-                onChange={(e) => setNewCategoryName(e.target.value)}
-                placeholder="e.g. Deep Work, Operations"
-                className="min-h-[40px] flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-              />
-              <Button type="submit" size="md" loading={taxonomyBusy}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Add
-              </Button>
-            </div>
-            <div className="flex items-center gap-2">
-              {SWATCHES.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  onClick={() => setNewCategoryColor(hex)}
-                  aria-label={`Category color ${hex}`}
-                  className={`h-6 w-6 rounded-full ${
-                    newCategoryColor === hex
-                      ? "ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-zinc-900"
-                      : ""
-                  }`}
-                  style={{ backgroundColor: hex }}
-                />
-              ))}
-            </div>
-          </form>
-
-          <ul className="mt-5 divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {categories.length === 0 ? (
-              <li className="py-4 text-xs text-zinc-500 dark:text-zinc-400">
-                No categories created yet.
-              </li>
+                </div>
+              </div>
             ) : (
-              categories.map((cat) => (
-                <li
-                  key={cat.id}
-                  className="flex items-center justify-between py-2.5 text-sm"
+              <p className="mt-4 text-xs text-ink-secondary">
+                Velocity data is temporarily unavailable. Click Recalculate
+                Velocity to refresh.
+              </p>
+            )}
+          </section>
+
+          {/* Calendar Feed & Email Reminders Card */}
+          <section
+            id="settings-calendar"
+            aria-labelledby="calendar-reminders-heading"
+            data-testid="calendar-reminders-settings-card"
+            className="surface-card scroll-mt-20 rounded-xl p-6"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2
+                  id="calendar-reminders-heading"
+                  className="flex items-center gap-2 text-base font-semibold text-ink"
                 >
-                  <span className="inline-flex items-center gap-2.5 font-medium text-zinc-800 dark:text-zinc-200">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: cat.color }}
+                  <Calendar className="h-4 w-4 text-brand" aria-hidden="true" />
+                  <span>Calendar sync &amp; email reminders</span>
+                </h2>
+                <p className="mt-1 text-xs text-ink-secondary">
+                  Subscribe with 1 click in Google Calendar, Apple, or Outlook,
+                  and control clean opt-in email reminders &amp; morning
+                  briefings.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveNotifPrefs} className="mt-5 space-y-5">
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-subtle/60 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                    <Mail
+                      className="h-4 w-4 shrink-0 text-brand"
                       aria-hidden="true"
                     />
-                    {cat.name}
-                  </span>
+                    <span>
+                      Enable opt-in email reminders &amp; morning briefing
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    Only tasks where you explicitly opt into email reminders
+                    will send clean, focused alerts with a Google Calendar &amp;
+                    .ics option.
+                  </p>
+                </div>
+                <label className="relative inline-flex shrink-0 cursor-pointer items-center">
+                  <input
+                    type="checkbox"
+                    checked={emailRemindersEnabled}
+                    onChange={(e) => setEmailRemindersEnabled(e.target.checked)}
+                    aria-label="Enable email reminders"
+                    className="peer sr-only"
+                  />
+                  <span className="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-teal-700 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-600 peer-focus-visible:ring-offset-2 dark:bg-slate-700 dark:peer-checked:bg-teal-500" />
+                  <span className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-5" />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="daily-digest-hour"
+                    className="flex items-center gap-1.5 text-sm font-medium text-ink"
+                  >
+                    <Mail
+                      className="h-3.5 w-3.5 text-ink-muted"
+                      aria-hidden="true"
+                    />
+                    <span>Daily morning briefing hour</span>
+                  </label>
+                  <select
+                    id="daily-digest-hour"
+                    value={dailyDigestHour}
+                    onChange={(e) =>
+                      setDailyDigestHour(Number.parseInt(e.target.value, 10))
+                    }
+                    className="min-h-[40px] w-full rounded-lg border border-line-strong bg-surface px-3 font-mono text-sm tabular-nums text-ink focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 dark:focus:border-teal-400"
+                  >
+                    {Array.from({ length: 24 }, (_, hour) => (
+                      <option key={hour} value={hour}>
+                        {String(hour).padStart(2, "0")}:00
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <InputField
+                  label="Reminder timezone (IANA)"
+                  value={notifTimezone}
+                  onChange={(e) => setNotifTimezone(e.target.value)}
+                  placeholder="UTC or America/New_York"
+                />
+              </div>
+
+              {/* Personal Subscribable Calendar Feed & 1-Click Google Calendar */}
+              <div className="space-y-3 border-t border-line pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                      <Calendar
+                        className="h-3.5 w-3.5 text-brand"
+                        aria-hidden="true"
+                      />
+                      <span>Personal Calendar Feed</span>
+                    </p>
+                    <p className="text-xs text-ink-secondary">
+                      Subscribe directly in Google Calendar or copy the private
+                      iCal URL for Apple Calendar &amp; Outlook (includes 15m
+                      VALARM alerts).
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    loading={rotatingToken}
+                    onClick={handleRotateFeedToken}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Rotate link
+                  </Button>
+                </div>
+
+                {/* 1-Click Calendar Actions */}
+                {webcalFeedUrl && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={buildGoogleCalendarSubscribeUrl(webcalFeedUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="google-calendar-subscribe-link"
+                      className="inline-flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                    >
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Add to Google Calendar</span>
+                      <ExternalLink
+                        className="h-3 w-3 opacity-80"
+                        aria-hidden="true"
+                      />
+                    </a>
+                    <a
+                      href={webcalFeedUrl}
+                      data-testid="webcal-open-link"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+                    >
+                      <Calendar
+                        className="h-3.5 w-3.5 text-ink-muted"
+                        aria-hidden="true"
+                      />
+                      <span>Open in Apple / Outlook</span>
+                    </a>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <label htmlFor="calendar-feed-url" className="sr-only">
+                    Personal Calendar Feed URL
+                  </label>
+                  <input
+                    id="calendar-feed-url"
+                    type="text"
+                    readOnly
+                    value={webcalFeedUrl || "Loading personal feed URL…"}
+                    className="min-h-[40px] flex-1 rounded-lg border border-line bg-subtle px-3 font-mono text-xs text-ink-secondary focus:outline-none"
+                  />
+                  <motion.button
+                    type="button"
+                    whileTap={TACTILE_TAP}
+                    disabled={!webcalFeedUrl}
+                    onClick={() => handleCopyFeedUrl("webcal")}
+                    data-testid="copy-webcal-btn"
+                    className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      {copiedFeedKind === "webcal" ? (
+                        <motion.span
+                          key="copied"
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -3 }}
+                          transition={{ duration: 0.16, ease: FOCUS_EASE }}
+                          className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          Copied
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="copy"
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -3 }}
+                          transition={{ duration: 0.16, ease: FOCUS_EASE }}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          Copy webcal URL
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteCategory(cat.id)}
-                    aria-label={`Delete category "${cat.name}"`}
-                    className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    disabled={!httpFeedUrl}
+                    onClick={() => handleCopyFeedUrl("https")}
+                    className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copiedFeedKind === "https" ? "Copied HTTPS" : "Copy HTTPS"}
                   </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
+                </div>
+              </div>
 
-        <section className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-            Tags
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Cross-cutting labels that can be attached to multiple tasks.
-          </p>
+              <div className="flex justify-end border-t border-line pt-4">
+                <Button type="submit" loading={savingNotif}>
+                  Save reminder settings
+                </Button>
+              </div>
+            </form>
+          </section>
 
-          <form onSubmit={handleAddTag} className="mt-4 flex gap-2">
-            <label htmlFor="new-tag-input" className="sr-only">
-              New tag name
-            </label>
-            <input
-              id="new-tag-input"
-              type="text"
-              value={newTagName}
-              onChange={(e) => setNewTagName(e.target.value)}
-              placeholder="e.g. Q4, blocked, review"
-              className="min-h-[40px] flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
-            <Button type="submit" size="md" loading={taxonomyBusy}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add
-            </Button>
-          </form>
+          {/* Developer & Integrations Hub */}
+          <div id="settings-integrations" className="scroll-mt-20">
+            <IntegrationsPanel />
+          </div>
 
-          <ul className="mt-5 divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {tags.length === 0 ? (
-              <li className="py-4 text-xs text-zinc-500 dark:text-zinc-400">
-                No tags created yet.
-              </li>
-            ) : (
-              tags.map((tag) => (
-                <li
-                  key={tag.id}
-                  className="flex items-center justify-between py-2.5 text-sm"
-                >
-                  <span className="font-medium text-zinc-800 dark:text-zinc-200">
-                    #{tag.name}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTag(tag.id)}
-                    aria-label={`Delete tag "${tag.name}"`}
-                    className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
+          {/* Categories & Tags Management */}
+          <div
+            id="settings-taxonomy"
+            className="grid scroll-mt-20 grid-cols-1 gap-6 md:grid-cols-2"
+          >
+            <section className="surface-card rounded-xl p-6">
+              <h2 className="text-base font-semibold text-ink">Categories</h2>
+              <p className="mt-1 text-xs text-ink-secondary">
+                Group tasks and notes by area of responsibility.
+              </p>
+
+              <form onSubmit={handleAddCategory} className="mt-4 space-y-3">
+                <div className="flex gap-2">
+                  <label htmlFor="new-category-input" className="sr-only">
+                    New category name
+                  </label>
+                  <input
+                    id="new-category-input"
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Deep Work, Operations"
+                    className="min-h-[40px] flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-teal-600 focus:outline-none dark:focus:border-teal-400"
+                  />
+                  <Button type="submit" size="md" loading={taxonomyBusy}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Add
+                  </Button>
+                </div>
+                <div className="flex items-center gap-2">
+                  {SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setNewCategoryColor(hex)}
+                      aria-label={`Category color ${hex}`}
+                      className={`h-6 w-6 cursor-pointer rounded-full transition-transform hover:scale-105 ${
+                        newCategoryColor === hex
+                          ? "ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-slate-900"
+                          : ""
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </form>
+
+              <ul className="mt-5 divide-y divide-line border-t border-line">
+                {categories.length === 0 ? (
+                  <li className="py-4 text-xs text-ink-muted">
+                    No categories created yet.
+                  </li>
+                ) : (
+                  categories.map((cat) => (
+                    <li
+                      key={cat.id}
+                      className="flex items-center justify-between py-2.5 text-sm"
+                    >
+                      <span className="inline-flex items-center gap-2.5 font-medium text-ink">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: cat.color }}
+                          aria-hidden="true"
+                        />
+                        {cat.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(cat.id)}
+                        aria-label={`Delete category "${cat.name}"`}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </section>
+
+            <section className="surface-card rounded-xl p-6">
+              <h2 className="text-base font-semibold text-ink">Tags</h2>
+              <p className="mt-1 text-xs text-ink-secondary">
+                Cross-cutting labels that can be attached to multiple tasks.
+              </p>
+
+              <form onSubmit={handleAddTag} className="mt-4 flex gap-2">
+                <label htmlFor="new-tag-input" className="sr-only">
+                  New tag name
+                </label>
+                <input
+                  id="new-tag-input"
+                  type="text"
+                  value={newTagName}
+                  onChange={(e) => setNewTagName(e.target.value)}
+                  placeholder="e.g. Q4, blocked, review"
+                  className="min-h-[40px] flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-teal-600 focus:outline-none dark:focus:border-teal-400"
+                />
+                <Button type="submit" size="md" loading={taxonomyBusy}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Add
+                </Button>
+              </form>
+
+              <ul className="mt-5 divide-y divide-line border-t border-line">
+                {tags.length === 0 ? (
+                  <li className="py-4 text-xs text-ink-muted">
+                    No tags created yet.
+                  </li>
+                ) : (
+                  tags.map((tag) => (
+                    <li
+                      key={tag.id}
+                      className="flex items-center justify-between py-2.5 text-sm"
+                    >
+                      <span className="font-mono text-xs font-medium text-ink">
+                        #{tag.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTag(tag.id)}
+                        aria-label={`Delete tag "${tag.name}"`}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   );

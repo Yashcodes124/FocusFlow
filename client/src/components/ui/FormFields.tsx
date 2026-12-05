@@ -1,10 +1,19 @@
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 interface BaseFieldProps {
   label: string;
   error?: string;
   helperText?: string;
 }
+
+const baseFieldClass =
+  "block min-h-[40px] w-full rounded-lg border bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 transition-all duration-150 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 disabled:opacity-60";
+
+const fieldStateClass = (error?: string) =>
+  error
+    ? "border-red-500 focus:border-red-500 focus:ring-red-500/15 dark:border-red-500"
+    : "border-line-strong hover:border-zinc-400 dark:hover:border-zinc-500";
 
 type InputFieldProps = BaseFieldProps &
   React.InputHTMLAttributes<HTMLInputElement>;
@@ -18,7 +27,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
       <div className="space-y-1.5">
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
+          className="block text-[13px] font-medium text-ink-secondary"
         >
           {label}
         </label>
@@ -27,11 +36,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-teal-500 ${
-            error
-              ? "border-red-500 dark:border-red-500"
-              : "border-zinc-300 dark:border-zinc-700"
-          } ${className}`}
+          className={`${baseFieldClass} ${fieldStateClass(error)} ${className}`}
           {...props}
         />
         {error ? (
@@ -43,9 +48,64 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
             {error}
           </p>
         ) : helperText ? (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {helperText}
+          <p className="text-xs text-ink-muted">{helperText}</p>
+        ) : null}
+      </div>
+    );
+  },
+);
+
+type PasswordFieldProps = BaseFieldProps &
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">;
+
+export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldProps>(
+  function PasswordField({ label, error, helperText, id, className = "", ...props }, ref) {
+    const generatedId = useId();
+    const inputId = id ?? generatedId;
+    const [visible, setVisible] = useState(false);
+
+    return (
+      <div className="space-y-1.5">
+        <label
+          htmlFor={inputId}
+          className="block text-[13px] font-medium text-ink-secondary"
+        >
+          {label}
+        </label>
+        <div className="relative">
+          <input
+            ref={ref}
+            id={inputId}
+            type={visible ? "text" : "password"}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${inputId}-error` : undefined}
+            className={`${baseFieldClass} pr-10 ${fieldStateClass(error)} ${className}`}
+            {...props}
+          />
+          <button
+            type="button"
+            onClick={() => setVisible((prev) => !prev)}
+            aria-label={visible ? "Hide password" : "Show password"}
+            aria-pressed={visible}
+            className="absolute inset-y-1 right-1 flex w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+          >
+            {visible ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+        {error ? (
+          <p
+            id={`${inputId}-error`}
+            role="alert"
+            className="text-xs font-medium text-red-600 dark:text-red-400"
+          >
+            {error}
           </p>
+        ) : helperText ? (
+          <p className="text-xs text-ink-muted">{helperText}</p>
         ) : null}
       </div>
     );
@@ -66,7 +126,7 @@ export const TextAreaField = React.forwardRef<
     <div className="space-y-1.5">
       <label
         htmlFor={inputId}
-        className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
+        className="block text-[13px] font-medium text-ink-secondary"
       >
         {label}
       </label>
@@ -75,11 +135,7 @@ export const TextAreaField = React.forwardRef<
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}-error` : undefined}
-        className={`block w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-teal-500 ${
-          error
-            ? "border-red-500 dark:border-red-500"
-            : "border-zinc-300 dark:border-zinc-700"
-        } ${className}`}
+        className={`block w-full rounded-lg border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 transition-all duration-150 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 disabled:opacity-60 ${fieldStateClass(error)} ${className}`}
         {...props}
       />
       {error ? (
@@ -91,9 +147,7 @@ export const TextAreaField = React.forwardRef<
           {error}
         </p>
       ) : helperText ? (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          {helperText}
-        </p>
+        <p className="text-xs text-ink-muted">{helperText}</p>
       ) : null}
     </div>
   );
@@ -111,7 +165,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
       <div className="space-y-1.5">
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-200"
+          className="block text-[13px] font-medium text-ink-secondary"
         >
           {label}
         </label>
@@ -120,11 +174,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={`block min-h-[40px] w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 transition-colors focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-teal-500 ${
-            error
-              ? "border-red-500 dark:border-red-500"
-              : "border-zinc-300 dark:border-zinc-700"
-          } ${className}`}
+          className={`${baseFieldClass} ${fieldStateClass(error)} ${className}`}
           {...props}
         >
           {children}
@@ -138,9 +188,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
             {error}
           </p>
         ) : helperText ? (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {helperText}
-          </p>
+          <p className="text-xs text-ink-muted">{helperText}</p>
         ) : null}
       </div>
     );

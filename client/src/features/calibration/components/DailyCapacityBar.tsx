@@ -301,17 +301,17 @@ export function DailyCapacityBar({
     return (
       <div
         aria-label="Loading daily focus capacity"
-        className={`rounded-xl border border-zinc-200 bg-white p-4 sm:px-5 sm:py-4 dark:border-zinc-800 dark:bg-zinc-900 ${className}`}
+        className={`surface-card rounded-xl p-4 sm:px-5 sm:py-4 ${className}`}
       >
         <div className="flex items-center justify-between gap-4">
-          <div className="h-4 w-44 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-4 w-32 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-4 w-44 animate-pulse rounded bg-subtle" />
+          <div className="h-4 w-32 animate-pulse rounded bg-subtle" />
         </div>
-        <div className="mt-3 h-2 w-full animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800" />
+        <div className="mt-3 h-2 w-full animate-pulse rounded-full bg-subtle" />
         <div className="mt-3 flex flex-wrap gap-4">
-          <div className="h-3 w-24 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
-          <div className="h-3 w-28 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
-          <div className="h-3 w-28 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
+          <div className="h-3 w-24 animate-pulse rounded bg-subtle" />
+          <div className="h-3 w-28 animate-pulse rounded bg-subtle" />
+          <div className="h-3 w-28 animate-pulse rounded bg-subtle" />
         </div>
       </div>
     );
@@ -327,11 +327,15 @@ export function DailyCapacityBar({
       <section
         aria-label="Daily focus capacity"
         data-testid="daily-capacity-bar"
-        className={`rounded-xl border bg-white p-4 sm:px-5 sm:py-4 dark:bg-zinc-900 ${tone.borderAccentClass} ${className}`}
+        className={`surface-card rounded-xl p-4 sm:px-5 sm:py-4 ${
+          capacity.isOvercommitted
+            ? "border-rose-300/90 dark:border-rose-900/70"
+            : ""
+        } ${className}`}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
               {capacity.isOvercommitted ? (
                 <AlertTriangle
                   className="h-4 w-4 text-rose-600 dark:text-rose-400"
@@ -339,13 +343,13 @@ export function DailyCapacityBar({
                 />
               ) : (
                 <Gauge
-                  className="h-4 w-4 text-zinc-500 dark:text-zinc-400"
+                  className="h-4 w-4 text-brand"
                   aria-hidden="true"
                 />
               )}
               Planned vs. Available Focus Capacity
             </span>
-            <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">
+            <span aria-hidden="true" className="hidden text-line-strong sm:inline">
               ·
             </span>
             <span className={`text-xs font-medium ${tone.statusTextClass}`}>
@@ -358,7 +362,7 @@ export function DailyCapacityBar({
           <div className="flex flex-wrap items-center gap-3">
             <span
               data-testid="capacity-utilization-summary"
-              className="font-mono text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-100"
+              className="font-mono text-sm font-semibold tabular-nums text-ink"
             >
               {formatMins(capacity.plannedTaskMinutes)} /{" "}
               {formatMins(capacity.availableForTasksMinutes)}{" "}
@@ -391,7 +395,7 @@ export function DailyCapacityBar({
           aria-valuenow={Math.min(200, capacity.utilizationPct)}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
+          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle"
         >
           <motion.div
             initial={false}
@@ -402,54 +406,45 @@ export function DailyCapacityBar({
         </div>
 
         {/* Compact Breakdown Row */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted">
           <span>
             Budget{" "}
-            <strong className="font-mono font-medium tabular-nums text-zinc-700 dark:text-zinc-200">
+            <strong className="font-mono font-medium tabular-nums text-ink-secondary">
               {formatMins(capacity.dailyBudgetMinutes)}
             </strong>
           </span>
-          <span aria-hidden="true">·</span>
           <span>
             Habits Reserved{" "}
-            <strong className="font-mono font-medium tabular-nums text-zinc-700 dark:text-zinc-200">
+            <strong className="font-mono font-medium tabular-nums text-ink-secondary">
               {formatMins(capacity.habitReservedMinutes)}
             </strong>
           </span>
           {(capacity.calendarBusyMinutes ?? 0) > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span data-testid="capacity-meetings-minutes">
-                Meetings{" "}
-                <strong className="font-mono font-medium tabular-nums text-zinc-700 dark:text-zinc-200">
-                  {formatMins(capacity.calendarBusyMinutes ?? 0)}
-                </strong>
-              </span>
-            </>
+            <span data-testid="capacity-meetings-minutes">
+              Meetings{" "}
+              <strong className="font-mono font-medium tabular-nums text-ink-secondary">
+                {formatMins(capacity.calendarBusyMinutes ?? 0)}
+              </strong>
+            </span>
           )}
-          <span aria-hidden="true">·</span>
           <span>
             Tasks Planned{" "}
-            <strong className="font-mono font-medium tabular-nums text-zinc-700 dark:text-zinc-200">
+            <strong className="font-mono font-medium tabular-nums text-ink-secondary">
               {formatMins(capacity.plannedTaskMinutes)}
             </strong>
           </span>
-          <span aria-hidden="true">·</span>
           <span>
             Completed Today{" "}
-            <strong className="font-mono font-medium tabular-nums text-zinc-700 dark:text-zinc-200">
+            <strong className="font-mono font-medium tabular-nums text-ink-secondary">
               {formatMins(capacity.completedTodayMinutes)}
             </strong>
           </span>
           {capacity.calibratedTaskCount > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                Velocity-calibrated ({capacity.calibratedTaskCount}{" "}
-                {capacity.calibratedTaskCount === 1 ? "task" : "tasks"})
-              </span>
-            </>
+            <span className="inline-flex items-center gap-1 text-brand">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Velocity-calibrated ({capacity.calibratedTaskCount}{" "}
+              {capacity.calibratedTaskCount === 1 ? "task" : "tasks"})
+            </span>
           )}
         </div>
       </section>

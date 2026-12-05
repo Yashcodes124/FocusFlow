@@ -248,3 +248,37 @@ export function ListRowMotion({
     </motion.div>
   );
 }
+
+interface PageTransitionProps {
+  children: React.ReactNode;
+  routeKey: string;
+  className?: string;
+}
+
+/**
+ * Lightweight route transition — crisp 180ms opacity + 4px rise without layout shift.
+ */
+export function PageTransition({
+  children,
+  routeKey,
+  className = "",
+}: PageTransitionProps) {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
+
+  return (
+    <motion.div
+      key={routeKey}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: FOCUS_EASE }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+

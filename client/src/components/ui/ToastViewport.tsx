@@ -31,13 +31,13 @@ const VARIANT_META: Record<
   success: {
     icon: CheckCircle2,
     iconClass: "text-emerald-600 dark:text-emerald-400",
-    barClass: "bg-emerald-500/70 dark:bg-emerald-400/70",
+    barClass: "bg-emerald-500/75 dark:bg-emerald-400/75",
     role: "status",
   },
   info: {
     icon: Info,
     iconClass: "text-teal-700 dark:text-teal-400",
-    barClass: "bg-teal-700/70 dark:bg-teal-400/70",
+    barClass: "bg-teal-600/75 dark:bg-teal-400/75",
     role: "status",
   },
   warning: {
@@ -100,10 +100,10 @@ function ToastCard({
   return (
     <motion.div
       layout="position"
-      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.98 }}
+      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.98 }}
       animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-      exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
-      transition={{ duration: 0.2, ease: FOCUS_EASE }}
+      exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+      transition={{ duration: 0.18, ease: FOCUS_EASE }}
       role={meta.role}
       aria-live={meta.role === "alert" ? "assertive" : "polite"}
       data-testid="toast-item"
@@ -112,7 +112,7 @@ function ToastCard({
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      className="pointer-events-auto relative overflow-hidden rounded-xl border border-zinc-200/90 bg-white/95 shadow-lg shadow-zinc-900/5 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/95 dark:shadow-black/30"
+      className="surface-elevated pointer-events-auto relative overflow-hidden rounded-xl backdrop-blur-sm"
     >
       <div className="flex items-start gap-3 px-4 py-3.5">
         <Icon
@@ -121,11 +121,11 @@ function ToastCard({
         />
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium leading-5 text-zinc-900 dark:text-zinc-100">
+          <p className="text-sm font-medium leading-5 text-ink">
             {toast.title}
           </p>
           {toast.description && (
-            <p className="mt-0.5 text-xs leading-4 text-zinc-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-xs leading-4 text-ink-muted">
               {toast.description}
             </p>
           )}
@@ -136,7 +136,7 @@ function ToastCard({
                 toast.action?.onClick();
                 onDismiss(toast.id);
               }}
-              className="mt-2 inline-flex items-center text-xs font-medium text-teal-700 transition-colors hover:text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 dark:text-teal-400 dark:hover:text-teal-300"
+              className="mt-2 inline-flex cursor-pointer items-center text-xs font-medium text-brand transition-colors hover:text-brand-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-1"
             >
               {toast.action.label}
             </button>
@@ -148,18 +148,14 @@ function ToastCard({
           whileTap={TACTILE_TAP}
           onClick={() => onDismiss(toast.id)}
           aria-label={`Dismiss notification: ${toast.title}`}
-          className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </motion.button>
       </div>
 
-      {/* Subtle hairline progress bar (pauses cleanly when hovered/focused) */}
       {toast.durationMs > 0 && !prefersReduced && (
-        <div
-          aria-hidden="true"
-          className="h-[2px] w-full bg-zinc-100 dark:bg-zinc-800/80"
-        >
+        <div aria-hidden="true" className="h-[2px] w-full bg-subtle">
           <motion.div
             key={`${toast.id}-${toast.createdAt}-${paused ? "paused" : "run"}`}
             initial={{ scaleX: paused ? undefined : 1 }}
@@ -182,7 +178,7 @@ export function ToastViewport({ toasts, onDismiss }: ToastViewportProps) {
     <div
       aria-label="Notifications"
       data-testid="toast-viewport"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col gap-2.5 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[360px]"
+      className="pointer-events-none fixed inset-x-4 top-16 z-50 flex flex-col gap-2.5 sm:inset-x-auto sm:top-[68px] sm:right-6 sm:w-[360px]"
     >
       <AnimatePresence initial={false} mode="popLayout">
         {toasts.map((toast) => (

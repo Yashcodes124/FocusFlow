@@ -169,16 +169,16 @@ export function ConsistencyGraph({
     return (
       <section
         aria-label="Weekly focus consistency"
-        className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+        className="surface-card rounded-xl p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
-            <div className="h-4 w-48 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-            <div className="h-3 w-64 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
+            <div className="h-4 w-48 animate-pulse rounded bg-subtle" />
+            <div className="h-3 w-64 animate-pulse rounded bg-subtle/70" />
           </div>
-          <div className="h-10 w-24 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-10 w-24 animate-pulse rounded bg-subtle" />
         </div>
-        <div className="mt-6 h-32 w-full animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/70" />
+        <div className="mt-6 h-32 w-full animate-pulse rounded-lg bg-subtle/70" />
       </section>
     );
   }
@@ -204,14 +204,14 @@ export function ConsistencyGraph({
     <section
       aria-labelledby="consistency-graph-heading"
       data-testid="consistency-graph"
-      className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      className="surface-card rounded-xl p-5 sm:p-6"
     >
       {/* Header Row */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <TrendingUp
-              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+              className="h-4 w-4 shrink-0 text-brand"
               aria-hidden="true"
             />
             <h2

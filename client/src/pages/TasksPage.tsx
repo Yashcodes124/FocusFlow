@@ -596,13 +596,13 @@ export function TasksPage() {
 
       {/* Filter & Search Toolbar */}
       <ScrollReveal immediate delay={0.04}>
-        <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="surface-card space-y-3 rounded-xl p-3.5 sm:p-4">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             {/* Status segmented tabs with shared-element gliding indicator */}
             <div
               role="tablist"
               aria-label="Filter by status"
-              className="inline-flex w-full overflow-x-auto rounded-lg bg-zinc-100 p-1 sm:w-auto dark:bg-zinc-800"
+              className="inline-flex w-full overflow-x-auto rounded-lg border border-line bg-subtle p-1 sm:w-auto"
             >
               {(
                 [
@@ -623,10 +623,10 @@ export function TasksPage() {
                       setStatusFilter(tab.value);
                       setPage(1);
                     }}
-                    className={`relative min-h-[34px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                    className={`relative min-h-[32px] cursor-pointer rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                       active
-                        ? "text-zinc-900 dark:text-zinc-100"
-                        : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                        ? "text-ink"
+                        : "text-ink-muted hover:text-ink"
                     }`}
                   >
                     {active && (
@@ -634,7 +634,7 @@ export function TasksPage() {
                         layoutId="tasks-status-tab-indicator"
                         transition={SPRING_TAB}
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-zinc-900"
+                        className="absolute inset-0 rounded-md bg-surface shadow-2xs ring-1 ring-line"
                       />
                     )}
                     <span className="relative z-10">{tab.label}</span>
@@ -647,12 +647,12 @@ export function TasksPage() {
           <div className="relative w-full md:max-w-sm">
             {isRefreshing && !initialLoading ? (
               <Loader2
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-teal-700 dark:text-teal-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-brand"
                 aria-hidden="true"
               />
             ) : (
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
               />
             )}
@@ -677,7 +677,7 @@ export function TasksPage() {
                 }
               }}
               placeholder="Search title or description…"
-              className={`min-h-[38px] w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:bg-zinc-900 ${
+              className={`min-h-[36px] w-full rounded-lg border border-line bg-subtle/70 pl-9 text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-brand focus:bg-surface focus:outline-none focus:ring-3 focus:ring-brand/15 ${
                 searchQuery ? "pr-9" : "pr-16"
               }`}
             />
@@ -690,14 +690,14 @@ export function TasksPage() {
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : (
               <kbd
                 aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 lg:inline dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-500"
+                className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-muted lg:inline"
               >
                 Ctrl+K
               </kbd>
@@ -706,7 +706,7 @@ export function TasksPage() {
         </div>
 
         {/* Secondary filter controls */}
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <select
             aria-label="Filter by priority"
             value={priorityFilter}
@@ -714,7 +714,7 @@ export function TasksPage() {
               setPriorityFilter(e.target.value as TaskPriority | "");
               setPage(1);
             }}
-            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="min-h-[34px] rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong focus:border-brand focus:outline-none"
           >
             <option value="">All priorities</option>
             <option value="HIGH">High priority</option>
@@ -736,7 +736,7 @@ export function TasksPage() {
               );
               setPage(1);
             }}
-            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="min-h-[34px] rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong focus:border-brand focus:outline-none"
           >
             <option value="all">All dates</option>
             <option value="today">Due today</option>
@@ -752,7 +752,7 @@ export function TasksPage() {
               setCategoryFilter(e.target.value);
               setPage(1);
             }}
-            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="min-h-[34px] rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong focus:border-brand focus:outline-none"
           >
             <option value="">All categories</option>
             {categories.map((cat) => (
@@ -773,7 +773,7 @@ export function TasksPage() {
               setSortBy(field);
               setSortOrder(order);
             }}
-            className="min-h-[36px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="min-h-[34px] rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong focus:border-brand focus:outline-none"
           >
             <option value="createdAt:desc">Newest first</option>
             <option value="dueDate:asc">Due date (soonest)</option>
@@ -785,7 +785,7 @@ export function TasksPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="ml-auto text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
+                className="ml-auto cursor-pointer text-xs font-medium text-brand hover:underline"
               >
                 Clear filters
               </button>
@@ -886,7 +886,7 @@ export function TasksPage() {
       ) : (
         <div
           aria-busy={isRefreshing}
-          className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
+          className="surface-card divide-y divide-line overflow-hidden rounded-xl"
         >
           <AnimatePresence initial={false}>
             {visibleTasks.map((task, idx) => {
@@ -901,8 +901,8 @@ export function TasksPage() {
               return (
                 <ListRowMotion
                   key={task.id}
-                  delay={Math.min(idx * 0.035, 0.25)}
-                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-zinc-50/80 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-zinc-800/40"
+                  delay={Math.min(idx * 0.03, 0.2)}
+                  className="group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-subtle/60 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <motion.button
@@ -915,14 +915,14 @@ export function TasksPage() {
                           ? `Mark "${task.title}" incomplete`
                           : `Mark "${task.title}" complete`
                       }
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                      className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 ${
                         completed
                           ? "border-emerald-600 bg-emerald-600 text-white"
-                          : "border-zinc-300 bg-white hover:border-teal-700 dark:border-zinc-600 dark:bg-zinc-900"
+                          : "border-line-strong bg-surface hover:border-brand"
                       }`}
                     >
                       {completed && (
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
                       )}
                     </motion.button>
 
@@ -936,10 +936,10 @@ export function TasksPage() {
                       <button
                         type="button"
                         onClick={() => setDetailTask(task)}
-                        className={`truncate text-left text-sm font-medium hover:text-teal-700 focus-visible:outline-none focus-visible:underline dark:hover:text-teal-400 ${
+                        className={`cursor-pointer truncate text-left text-sm font-medium transition-colors hover:text-brand focus-visible:outline-none focus-visible:underline ${
                           completed
-                            ? "text-zinc-400 line-through dark:text-zinc-500"
-                            : "text-zinc-900 dark:text-zinc-100"
+                            ? "text-ink-muted line-through"
+                            : "text-ink"
                         }`}
                       >
                         <HighlightedText text={task.title} query={searchQuery} />

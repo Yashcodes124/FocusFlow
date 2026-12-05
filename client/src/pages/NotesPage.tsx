@@ -269,33 +269,45 @@ export function NotesPage() {
 
   const detectedCount = countDetectedActionLines(content);
   const syncedTaskCount = countSyncedTaskMarkers(content);
+  const wordCount = useMemo(() => {
+    const clean = stripTaskSyncMarkers(content);
+    return clean ? clean.split(/\s+/).filter(Boolean).length : 0;
+  }, [content]);
 
   return (
     <div className="space-y-6">
       <ScrollReveal immediate yOffset={10}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+            <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
               Notes
             </h1>
-            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-              Capture meeting notes and turn <code className="font-mono text-xs">- [ ]</code> or{" "}
-              <code className="font-mono text-xs">TODO:</code> lines into tasks.
+            <p className="mt-1 text-sm text-ink-secondary">
+              Capture meeting notes and turn{" "}
+              <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink">
+                - [ ]
+              </code>{" "}
+              or{" "}
+              <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink">
+                TODO:
+              </code>{" "}
+              lines into synced tasks.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => setAiBreakdownOpen(true)}
             >
               <Sparkles
-                className="h-4 w-4 text-teal-700 dark:text-teal-400"
+                className="h-4 w-4 text-brand"
                 aria-hidden="true"
               />
               AI Break Down Note
             </Button>
-            <Button onClick={handleCreateNote}>
+            <Button size="sm" variant="accent" onClick={handleCreateNote}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               New note
             </Button>
@@ -313,7 +325,7 @@ export function NotesPage() {
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.2, ease: FOCUS_EASE }}
             role="status"
-            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{notice}</span>
@@ -326,7 +338,7 @@ export function NotesPage() {
         <ScrollReveal immediate delay={0.04} className="space-y-3 lg:col-span-4">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
               aria-hidden="true"
             />
             <label htmlFor="notes-search" className="sr-only">
@@ -338,12 +350,12 @@ export function NotesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notes…"
-              className="min-h-[40px] w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+              className="min-h-[40px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 dark:focus:border-teal-400"
             />
           </div>
 
           {loading ? (
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="surface-card rounded-xl p-4 text-sm text-ink-muted">
               Loading notes…
             </div>
           ) : notes.length === 0 ? (
@@ -357,7 +369,7 @@ export function NotesPage() {
               }
             />
           ) : (
-            <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="surface-card divide-y divide-line overflow-hidden rounded-xl">
               <AnimatePresence initial={false}>
                 {notes.map((note, idx) => {
                   const active = note.id === selectedId;
@@ -366,9 +378,7 @@ export function NotesPage() {
                       key={note.id}
                       delay={Math.min(idx * 0.04, 0.2)}
                       className={`relative flex items-start justify-between gap-2 px-3.5 py-3 transition-colors ${
-                        active
-                          ? ""
-                          : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
+                        active ? "" : "hover:bg-surface-hover/70"
                       }`}
                     >
                       {active && (
@@ -376,7 +386,7 @@ export function NotesPage() {
                           layoutId="notes-active-item-bg"
                           transition={SPRING_TAB}
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-teal-50/75 dark:bg-teal-950/40"
+                          className="pointer-events-none absolute inset-0 bg-teal-50/75 dark:bg-teal-950/35"
                         />
                       )}
                       <button
@@ -387,19 +397,19 @@ export function NotesPage() {
                         }}
                         className="relative z-10 min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none"
                       >
-                        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                        <p className="truncate text-sm font-medium text-ink">
                           {note.title}
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-0.5 truncate text-xs text-ink-secondary">
                           {stripTaskSyncMarkers(note.content) || "Empty note"}
                         </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
                           <span>
                             {new Date(note.updatedAt).toLocaleDateString()}
                             {note.category ? ` · ${note.category.name}` : ""}
                           </span>
                           {countSyncedTaskMarkers(note.content) > 0 && (
-                            <span className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-teal-700 dark:text-teal-400">
+                            <span className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-brand">
                               <Link2 className="h-3 w-3" aria-hidden="true" />
                               {countSyncedTaskMarkers(note.content)} synced
                             </span>
@@ -417,8 +427,8 @@ export function NotesPage() {
                         }
                         className={`relative z-10 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors ${
                           note.isPinned
-                            ? "text-teal-700 dark:text-teal-400"
-                            : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800"
+                            ? "text-brand"
+                            : "text-ink-muted hover:bg-surface-hover hover:text-ink"
                         }`}
                       >
                         <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -441,210 +451,218 @@ export function NotesPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.2, ease: FOCUS_EASE }}
-                className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+                className="surface-card space-y-4 rounded-xl p-5 sm:p-6"
               >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <label htmlFor="note-title-input" className="sr-only">
-                  Note title
-                </label>
-                <input
-                  id="note-title-input"
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Note title"
-                  className="flex-1 bg-transparent text-xl font-semibold text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100"
-                />
+                <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
+                  <label htmlFor="note-title-input" className="sr-only">
+                    Note title
+                  </label>
+                  <input
+                    id="note-title-input"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Note title"
+                    className="flex-1 bg-transparent text-xl font-bold tracking-tight text-ink placeholder:text-ink-muted focus:outline-none"
+                  />
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {syncedTaskCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => navigate("/tasks")}
-                      data-testid="note-synced-tasks-badge"
-                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-950/70"
+                  <div className="flex flex-wrap items-center gap-2">
+                    {syncedTaskCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/tasks")}
+                        data-testid="note-synced-tasks-badge"
+                        className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/80 px-2.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-950/70"
+                      >
+                        <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Synced with Tasks ({syncedTaskCount})</span>
+                      </button>
+                    )}
+
+                    <div
+                      role="tablist"
+                      aria-label="Editor view mode"
+                      className="inline-flex rounded-lg border border-line bg-subtle p-0.5"
                     >
-                      <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={editorView === "write"}
+                        onClick={() => setEditorView("write")}
+                        className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                          editorView === "write"
+                            ? "bg-surface text-ink shadow-2xs"
+                            : "text-ink-secondary hover:text-ink"
+                        }`}
+                      >
+                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                        Write
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={editorView === "preview"}
+                        onClick={() => setEditorView("preview")}
+                        data-testid="note-preview-tab"
+                        className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                          editorView === "preview"
+                            ? "bg-surface text-ink shadow-2xs"
+                            : "text-ink-secondary hover:text-ink"
+                        }`}
+                      >
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        Preview
+                      </button>
+                    </div>
+
+                    <select
+                      aria-label="Note category"
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
+                      className="min-h-[36px] rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-secondary focus:border-teal-600 focus:outline-none dark:focus:border-teal-400"
+                    >
+                      <option value="">No category</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <Button size="sm" loading={saving} onClick={handleSave}>
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                      Save
+                    </Button>
+                  </div>
+                </div>
+
+                {editorView === "write" ? (
+                  <div className="space-y-2">
+                    <label htmlFor="note-content-input" className="sr-only">
+                      Note content
+                    </label>
+                    <textarea
+                      id="note-content-input"
+                      rows={13}
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder={
+                        'Write notes here…\n\nTip: Lines starting with "- [ ] " or "TODO: " can be extracted and kept bidirectionally synced with Tasks.'
+                      }
+                      className="w-full resize-y rounded-lg border border-line bg-subtle/60 p-4 font-sans text-sm leading-6 text-ink placeholder:text-ink-muted focus:border-teal-600 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-teal-600/15 dark:focus:border-teal-400"
+                    />
+                    <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-ink-muted">
                       <span>
-                        Synced with Tasks ({syncedTaskCount})
+                        {wordCount} {wordCount === 1 ? "word" : "words"}
                       </span>
-                    </button>
-                  )}
-
+                      <span>
+                        {detectedCount > 0
+                          ? `${detectedCount} unsynced action ${detectedCount === 1 ? "line" : "lines"}`
+                          : "Use - [ ] or TODO: for task sync"}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
                   <div
-                    role="tablist"
-                    aria-label="Editor view mode"
-                    className="inline-flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800"
+                    data-testid="note-clean-preview"
+                    className="min-h-[320px] space-y-2 rounded-lg border border-line bg-subtle/50 p-4 text-sm leading-6 text-ink"
                   >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={editorView === "write"}
-                      onClick={() => setEditorView("write")}
-                      className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                        editorView === "write"
-                          ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
-                          : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                      }`}
+                    {content.trim() ? (
+                      content.split(/\r?\n/).map((line, i) => {
+                        const checkboxMatch = line.match(
+                          /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/,
+                        );
+                        const isSyncedLine = hasTaskSyncMarker(line);
+                        const cleanLine = stripTaskSyncMarkers(line);
+
+                        if (checkboxMatch) {
+                          const checked = checkboxMatch[1].toLowerCase() === "x";
+                          const label = stripTaskSyncMarkers(checkboxMatch[2]);
+                          return (
+                            <div
+                              key={i}
+                              className="flex items-center gap-2.5 py-0.5"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
+                                  checked
+                                    ? "border-teal-600 bg-teal-600 text-white dark:border-teal-500 dark:bg-teal-500 dark:text-slate-950"
+                                    : "border-line-strong bg-surface"
+                                }`}
+                              >
+                                {checked ? "✓" : ""}
+                              </span>
+                              <span
+                                className={
+                                  checked
+                                    ? "text-ink-muted line-through"
+                                    : "text-ink"
+                                }
+                              >
+                                {label}
+                              </span>
+                              {isSyncedLine && (
+                                <span className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] font-medium text-brand">
+                                  <Link2 className="h-3 w-3" aria-hidden="true" />
+                                  Synced
+                                </span>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        if (!cleanLine) {
+                          return <div key={i} className="h-2" />;
+                        }
+
+                        return (
+                          <p key={i} className="whitespace-pre-wrap text-ink">
+                            {cleanLine}
+                          </p>
+                        );
+                      })
+                    ) : (
+                      <p className="text-ink-muted">Nothing written yet.</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={extracting}
+                      onClick={handleExtractTasks}
                     >
-                      <Pencil className="h-3 w-3" aria-hidden="true" />
-                      Write
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={editorView === "preview"}
-                      onClick={() => setEditorView("preview")}
-                      data-testid="note-preview-tab"
-                      className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                        editorView === "preview"
-                          ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
-                          : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                      }`}
+                      <ListPlus className="h-4 w-4" aria-hidden="true" />
+                      Extract tasks{" "}
+                      {detectedCount > 0 ? `(${detectedCount} detected)` : ""}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setAiBreakdownOpen(true)}
                     >
-                      <Eye className="h-3 w-3" aria-hidden="true" />
-                      Preview
-                    </button>
+                      <Sparkles
+                        className="h-4 w-4 text-brand"
+                        aria-hidden="true"
+                      />
+                      AI Break Down Note
+                    </Button>
                   </div>
 
-                  <select
-                    aria-label="Note category"
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="min-h-[36px] rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                  >
-                    <option value="">No category</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <Button size="sm" loading={saving} onClick={handleSave}>
-                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    Save
-                  </Button>
-                </div>
-              </div>
-
-              {editorView === "write" ? (
-                <>
-                  <label htmlFor="note-content-input" className="sr-only">
-                    Note content
-                  </label>
-                  <textarea
-                    id="note-content-input"
-                    rows={13}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder={
-                      'Write notes here…\n\nTip: Lines starting with "- [ ] " or "TODO: " can be extracted and kept bidirectionally synced with Tasks.'
-                    }
-                    className="w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 font-sans text-sm leading-6 text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:bg-zinc-900"
-                  />
-                </>
-              ) : (
-                <div
-                  data-testid="note-clean-preview"
-                  className="min-h-[320px] space-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 text-sm leading-6 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
-                >
-                  {content.trim() ? (
-                    content.split(/\r?\n/).map((line, i) => {
-                      const checkboxMatch = line.match(
-                        /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/,
-                      );
-                      const isSyncedLine = hasTaskSyncMarker(line);
-                      const cleanLine = stripTaskSyncMarkers(line);
-
-                      if (checkboxMatch) {
-                        const checked = checkboxMatch[1].toLowerCase() === "x";
-                        const label = stripTaskSyncMarkers(checkboxMatch[2]);
-                        return (
-                          <div
-                            key={i}
-                            className="flex items-center gap-2 py-0.5"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                                checked
-                                  ? "border-emerald-600 bg-emerald-600 text-white"
-                                  : "border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
-                              }`}
-                            >
-                              {checked ? "✓" : ""}
-                            </span>
-                            <span
-                              className={
-                                checked
-                                  ? "text-zinc-400 line-through dark:text-zinc-500"
-                                  : ""
-                              }
-                            >
-                              {label}
-                            </span>
-                            {isSyncedLine && (
-                              <span className="ml-auto inline-flex items-center gap-1 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
-                                <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
-                                Synced
-                              </span>
-                            )}
-                          </div>
-                        );
-                      }
-
-                      if (!cleanLine) {
-                        return <div key={i} className="h-2" />;
-                      }
-
-                      return (
-                        <p key={i} className="whitespace-pre-wrap">
-                          {cleanLine}
-                        </p>
-                      );
-                    })
-                  ) : (
-                    <p className="text-zinc-400">Nothing written yet.</p>
-                  )}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
-                    loading={extracting}
-                    onClick={handleExtractTasks}
+                    onClick={() => handleDelete(selectedNote)}
+                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
                   >
-                    <ListPlus className="h-4 w-4" aria-hidden="true" />
-                    Extract tasks{" "}
-                    {detectedCount > 0 ? `(${detectedCount} detected)` : ""}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setAiBreakdownOpen(true)}
-                  >
-                    <Sparkles
-                      className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                      aria-hidden="true"
-                    />
-                    AI Break Down Note
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Delete note
                   </Button>
                 </div>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(selectedNote)}
-                  className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Delete note
-                </Button>
-              </div>
               </motion.div>
             ) : (
               <motion.div

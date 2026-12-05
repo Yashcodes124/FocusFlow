@@ -4,8 +4,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
   Circle,
+  Clock,
   Flame,
+  ListTodo,
   Plus,
   Sunrise,
   Sunset,
@@ -48,15 +51,23 @@ import {
 } from "../components/motion/MotionPrimitives";
 import { TACTILE_TAP } from "../components/motion/motionTokens";
 
-const PRIORITY_TEXT: Record<TaskPriority, { label: string; className: string }> =
-  {
-    HIGH: { label: "High", className: "text-red-600 dark:text-red-400 font-medium" },
-    MEDIUM: {
-      label: "Medium",
-      className: "text-amber-600 dark:text-amber-400 font-medium",
-    },
-    LOW: { label: "Low", className: "text-zinc-500 dark:text-zinc-400" },
-  };
+const PRIORITY_TEXT: Record<TaskPriority, { label: string; className: string; dotClass: string }> = {
+  HIGH: {
+    label: "High",
+    className: "font-medium text-red-600 dark:text-red-400",
+    dotClass: "bg-red-500",
+  },
+  MEDIUM: {
+    label: "Medium",
+    className: "font-medium text-amber-700 dark:text-amber-400",
+    dotClass: "bg-amber-500",
+  },
+  LOW: {
+    label: "Low",
+    className: "text-ink-muted",
+    dotClass: "bg-zinc-400 dark:bg-zinc-500",
+  },
+};
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -261,8 +272,8 @@ export function DashboardPage() {
     return (
       <ListRowMotion
         key={task.id}
-        delay={Math.min(index * 0.035, 0.2)}
-        className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40"
+        delay={Math.min(index * 0.03, 0.18)}
+        className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-subtle/60"
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <motion.button
@@ -275,27 +286,33 @@ export function DashboardPage() {
                 ? `Mark "${task.title}" incomplete`
                 : `Mark "${task.title}" complete`
             }
-            className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+            className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 ${
               completed
                 ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-zinc-300 bg-white hover:border-teal-700 dark:border-zinc-600 dark:bg-zinc-900"
+                : "border-line-strong bg-surface hover:border-brand"
             }`}
           >
-            {completed && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+            {completed && <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />}
           </motion.button>
 
           <div className="min-w-0 flex-1">
             <p
               className={`truncate text-sm font-medium transition-colors ${
                 completed
-                  ? "text-zinc-400 line-through dark:text-zinc-500"
-                  : "text-zinc-900 dark:text-zinc-100"
+                  ? "text-ink-muted line-through"
+                  : "text-ink"
               }`}
             >
               {task.title}
             </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              <span className={priorityInfo.className}>{priorityInfo.label}</span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+              <span className={`inline-flex items-center gap-1.5 ${priorityInfo.className}`}>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${priorityInfo.dotClass}`}
+                  aria-hidden="true"
+                />
+                {priorityInfo.label}
+              </span>
               {task.category && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -306,6 +323,14 @@ export function DashboardPage() {
                       aria-hidden="true"
                     />
                     {task.category.name}
+                  </span>
+                </>
+              )}
+              {task.estimatedMinutes && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    {task.estimatedMinutes}m
                   </span>
                 </>
               )}
@@ -334,7 +359,7 @@ export function DashboardPage() {
             whileTap={TACTILE_TAP}
             onClick={() => navigate(`/focus?taskId=${task.id}`)}
             aria-label={`Start focus session for "${task.title}"`}
-            className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-teal-400"
+            className="inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-brand hover:ring-1 hover:ring-line"
           >
             <Timer className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Focus</span>
@@ -348,15 +373,15 @@ export function DashboardPage() {
   const overview = summary?.overview;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       {/* Header Row */}
-      <ScrollReveal immediate yOffset={10}>
+      <ScrollReveal immediate yOffset={8}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="font-mono text-xs uppercase tracking-[0.06em] text-ink-muted">
               {formatFullDate()}
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-100">
+            <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
               {getGreeting()}, {firstName}
             </h1>
           </div>
@@ -369,9 +394,12 @@ export function DashboardPage() {
               data-testid="open-morning-ritual-btn"
               title="Morning Startup Plan (Shift+M)"
             >
-              <Sunrise className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <Sunrise
+                className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
               <span>Morning Plan</span>
-              <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+              <kbd className="hidden rounded border border-line bg-subtle px-1 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
                 ⇧M
               </kbd>
             </Button>
@@ -383,16 +411,24 @@ export function DashboardPage() {
               data-testid="open-evening-ritual-btn"
               title="Evening Shutdown Ritual (Shift+E)"
             >
-              <Sunset className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+              <Sunset
+                className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400"
+                aria-hidden="true"
+              />
               <span>Evening Shutdown</span>
-              <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+              <kbd className="hidden rounded border border-line bg-subtle px-1 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
                 ⇧E
               </kbd>
             </Button>
 
-            <Button onClick={() => navigate("/focus")} size="md">
-              <Timer className="h-4 w-4" aria-hidden="true" />
-              Start focus session
+            <Button
+              variant="accent"
+              onClick={() => navigate("/focus")}
+              size="sm"
+              className="min-h-[36px] px-3.5"
+            >
+              <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Start focus</span>
             </Button>
           </div>
         </div>
@@ -400,32 +436,21 @@ export function DashboardPage() {
 
       {error && <ErrorBanner message={error} onRetry={loadDashboard} />}
 
-      {/* Daily Focus Capacity & Overcommit Guard */}
-      <ScrollReveal immediate delay={0.03} yOffset={8}>
-        <DailyCapacityBar
-          refreshKey={capacityRefreshKey}
-          onDeferred={loadDashboard}
-        />
-      </ScrollReveal>
-
-      {/* Daily Productivity Summary Strip (real user metrics only) */}
+      {/* Executive Metrics Strip */}
       <section aria-label="Daily overview">
         <StaggerGroup
           immediate
-          className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 sm:grid-cols-4 dark:border-zinc-800 dark:bg-zinc-800"
+          className="surface-card grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-xl sm:grid-cols-4 sm:divide-y-0"
         >
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Open tasks
+          <StaggerItem className="p-4 sm:px-5 sm:py-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-ink-muted">Open tasks</p>
+              <ListTodo className="h-3.5 w-3.5 text-ink-muted/70" aria-hidden="true" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
+              {overview ? <AnimatedNumber value={overview.openTasksCount} /> : "—"}
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-              {overview ? (
-                <AnimatedNumber value={overview.openTasksCount} />
-              ) : (
-                "—"
-              )}
-            </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-ink-muted">
               {overview
                 ? overview.overdueCount > 0
                   ? `${overview.overdueCount} overdue`
@@ -434,50 +459,55 @@ export function DashboardPage() {
             </p>
           </StaggerItem>
 
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Completed today
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+          <StaggerItem className="p-4 sm:px-5 sm:py-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-ink-muted">Completed today</p>
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600/80 dark:text-emerald-400/80" aria-hidden="true" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
               {overview ? (
                 <AnimatedNumber value={overview.completedTodayCount} />
               ) : (
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-ink-muted">
               {overview
                 ? `${overview.completedTasksTotal} total finished`
                 : "Loading…"}
             </p>
           </StaggerItem>
 
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Habits today
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+          <StaggerItem className="p-4 sm:px-5 sm:py-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-ink-muted">Habits today</p>
+              <Flame className="h-3.5 w-3.5 text-amber-500/80" aria-hidden="true" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
               {overview ? (
                 <>
-                  <AnimatedNumber value={overview.habitsCompletedToday} />/
-                  {overview.habitsTotal}
+                  <AnimatedNumber value={overview.habitsCompletedToday} />
+                  <span className="text-base font-normal text-ink-muted">
+                    /{overview.habitsTotal}
+                  </span>
                 </>
               ) : (
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-ink-muted">
               {overview && overview.habitsTotal > 0
                 ? `${Math.round((overview.habitsCompletedToday / overview.habitsTotal) * 100)}% completed`
                 : "No habits tracked yet"}
             </p>
           </StaggerItem>
 
-          <StaggerItem className="bg-white p-4 sm:p-5 dark:bg-zinc-900">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Focus time today
-            </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+          <StaggerItem className="p-4 sm:px-5 sm:py-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-ink-muted">Focus today</p>
+              <Clock className="h-3.5 w-3.5 text-brand/80" aria-hidden="true" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
               {overview ? (
                 <AnimatedNumber
                   value={overview.todayFocusMinutes}
@@ -487,229 +517,222 @@ export function DashboardPage() {
                 "—"
               )}
             </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-ink-muted">
               {overview
-                ? `${overview.todayFocusSessions} session${overview.todayFocusSessions === 1 ? "" : "s"} · ${formatMinutesHuman(overview.weeklyFocusMinutes)} this week`
+                ? `${overview.todayFocusSessions} session${overview.todayFocusSessions === 1 ? "" : "s"} · ${formatMinutesHuman(overview.weeklyFocusMinutes)} wk`
                 : "Loading…"}
             </p>
           </StaggerItem>
         </StaggerGroup>
       </section>
 
-      {/* Quick Task Capture */}
-      <ScrollReveal immediate delay={0.06}>
-        <section aria-label="Quick capture">
-          <form
-            onSubmit={handleQuickCapture}
-            className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3.5 transition-colors focus-within:border-teal-300 sm:flex-row sm:items-center dark:border-zinc-800 dark:bg-zinc-900 dark:focus-within:border-teal-800"
-          >
-          <label htmlFor="quick-task-input" className="sr-only">
-            Quick capture a task
-          </label>
-          <input
-            id="quick-task-input"
-            type="text"
-            value={quickTitle}
-            onChange={(e) => {
-              setQuickTitle(e.target.value);
-              if (captureError) setCaptureError(null);
-            }}
-            placeholder="Capture a task for today…"
-            className="min-h-[40px] flex-1 bg-transparent px-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
-          />
-
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-            <label htmlFor="quick-priority" className="sr-only">
-              Task priority
-            </label>
-            <select
-              id="quick-priority"
-              value={quickPriority}
-              onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
-              className="min-h-[36px] rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 focus:border-teal-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-            >
-              <option value="HIGH">High priority</option>
-              <option value="MEDIUM">Medium priority</option>
-              <option value="LOW">Low priority</option>
-            </select>
-
-            <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
-              <input
-                type="checkbox"
-                checked={dueToday}
-                onChange={(e) => setDueToday(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-zinc-300 text-teal-700"
-              />
-              <span>Due today</span>
-            </label>
-
-            <Button
-              type="submit"
-              size="sm"
-              loading={capturing}
-              className="w-full sm:w-auto"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add task
-            </Button>
-          </div>
-        </form>
-        {captureError && (
-          <p role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-            {captureError}
-          </p>
-        )}
-      </section>
-      </ScrollReveal>
-
-      {/* Weekly Focus Consistency & Streak Graph */}
-      <ScrollReveal delay={0.07}>
-        <ConsistencyGraph
-          profile={energyProfile}
-          loading={energyLoading}
-          error={energyError}
-          onRetry={loadEnergyProfile}
+      {/* Daily Focus Capacity & Overcommit Guard */}
+      <ScrollReveal immediate delay={0.03} yOffset={8}>
+        <DailyCapacityBar
+          refreshKey={capacityRefreshKey}
+          onDeferred={loadDashboard}
         />
       </ScrollReveal>
 
-      {/* Adaptive Burnout & Energy Pattern Engine */}
-      <ScrollReveal delay={0.09}>
-        <EnergyProfileCard
-          profile={energyProfile}
-          loading={energyLoading}
-          error={energyError}
-          onRetry={loadEnergyProfile}
-        />
-      </ScrollReveal>
-
-      {/* Main Content Split */}
+      {/* Primary Actionable Workspace: Today's Execution & Daily Habits (Above/Near the Fold) */}
       {loading ? (
         <LoadingRows count={5} />
       ) : summary ? (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Tasks Column */}
+        <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
+          {/* Left 7 Cols: Quick Capture + Overdue + Today's Tasks + Upcoming */}
           <div className="space-y-6 lg:col-span-7">
-            {summary.overdueTasks.length > 0 && (
-              <ScrollReveal>
-                <section aria-labelledby="overdue-heading" className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2
-                      id="overdue-heading"
-                      className="text-base font-semibold text-red-600 dark:text-red-400"
-                    >
-                      Overdue ({summary.overdueTasks.length})
-                    </h2>
-                    <Link
-                      to="/tasks?due=overdue"
-                      className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                    >
-                      View all
-                    </Link>
-                  </div>
-                  <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-                    <AnimatePresence initial={false}>
-                      {summary.overdueTasks.map((task, idx) =>
-                        renderTaskRow(task, true, idx),
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </section>
-              </ScrollReveal>
-            )}
+            {/* Integrated Quick Task Capture */}
+            <section aria-label="Quick capture">
+              <form
+                onSubmit={handleQuickCapture}
+                className="surface-card flex flex-col gap-2.5 rounded-xl p-2.5 transition-colors focus-within:border-brand/60 sm:flex-row sm:items-center"
+              >
+                <label htmlFor="quick-task-input" className="sr-only">
+                  Quick capture a task
+                </label>
+                <input
+                  id="quick-task-input"
+                  type="text"
+                  value={quickTitle}
+                  onChange={(e) => {
+                    setQuickTitle(e.target.value);
+                    if (captureError) setCaptureError(null);
+                  }}
+                  placeholder="Capture a task for today…"
+                  className="min-h-[38px] flex-1 bg-transparent px-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none"
+                />
 
-            <ScrollReveal>
-              <section aria-labelledby="today-tasks-heading" className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                  <label htmlFor="quick-priority" className="sr-only">
+                    Task priority
+                  </label>
+                  <select
+                    id="quick-priority"
+                    value={quickPriority}
+                    onChange={(e) =>
+                      setQuickPriority(e.target.value as TaskPriority)
+                    }
+                    className="min-h-[34px] rounded-lg border border-line bg-subtle px-2.5 text-xs font-medium text-ink-secondary focus:border-brand focus:outline-none"
+                  >
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                  </select>
+
+                  <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-subtle/60 px-2.5 text-xs font-medium text-ink-secondary">
+                    <input
+                      type="checkbox"
+                      checked={dueToday}
+                      onChange={(e) => setDueToday(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-line-strong text-brand"
+                    />
+                    <span>Today</span>
+                  </label>
+
+                  <Button
+                    type="submit"
+                    size="sm"
+                    loading={capturing}
+                    className="w-full sm:w-auto"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add
+                  </Button>
+                </div>
+              </form>
+              {captureError && (
+                <p
+                  role="alert"
+                  className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400"
+                >
+                  {captureError}
+                </p>
+              )}
+            </section>
+
+            {summary.overdueTasks.length > 0 && (
+              <section aria-labelledby="overdue-heading" className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h2
-                    id="today-tasks-heading"
-                    className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
+                    id="overdue-heading"
+                    className="text-sm font-semibold text-red-600 dark:text-red-400"
                   >
-                    Today&apos;s tasks
+                    Overdue ({summary.overdueTasks.length})
                   </h2>
                   <Link
-                    to="/tasks"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
+                    to="/tasks?due=overdue"
+                    className="text-xs font-medium text-ink-muted transition-colors hover:text-ink"
                   >
-                    <span>All tasks</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    View all
                   </Link>
                 </div>
-
-                {summary.todayTasks.length > 0 ? (
-                  <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-                    <AnimatePresence initial={false}>
-                      {summary.todayTasks.map((task, idx) =>
-                        renderTaskRow(task, false, idx),
-                      )}
-                    </AnimatePresence>
-                  </div>
-                ) : (
-                  <EmptyState
-                    title="Nothing scheduled for today yet"
-                    description="Use the quick capture bar above to add a task due today, or schedule items from your task list."
-                    action={
-                      <Link to="/tasks">
-                        <Button variant="secondary" size="sm">
-                          Open task list
-                        </Button>
-                      </Link>
-                    }
-                  />
-                )}
+                <div className="surface-card divide-y divide-line overflow-hidden rounded-xl border-red-200/80 dark:border-red-900/50">
+                  <AnimatePresence initial={false}>
+                    {summary.overdueTasks.map((task, idx) =>
+                      renderTaskRow(task, true, idx),
+                    )}
+                  </AnimatePresence>
+                </div>
               </section>
-            </ScrollReveal>
+            )}
+
+            <section aria-labelledby="today-tasks-heading" className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2
+                  id="today-tasks-heading"
+                  className="text-sm font-semibold text-ink"
+                >
+                  Today&apos;s tasks
+                </h2>
+                <Link
+                  to="/tasks"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                >
+                  <span>All tasks</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              {summary.todayTasks.length > 0 ? (
+                <div className="surface-card divide-y divide-line overflow-hidden rounded-xl">
+                  <AnimatePresence initial={false}>
+                    {summary.todayTasks.map((task, idx) =>
+                      renderTaskRow(task, false, idx),
+                    )}
+                  </AnimatePresence>
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<ListTodo className="h-4 w-4" />}
+                  title="Nothing scheduled for today yet"
+                  description="Use the quick capture bar above to add a task due today, or schedule items from your task list."
+                  action={
+                    <Link to="/tasks">
+                      <Button variant="secondary" size="sm">
+                        Open task list
+                      </Button>
+                    </Link>
+                  }
+                />
+              )}
+            </section>
 
             {(summary.upcomingTasks.length > 0 ||
               summary.unscheduledOpenTasks.length > 0) && (
-              <ScrollReveal>
-                <section aria-labelledby="upcoming-heading" className="space-y-3">
-                  <h2
-                    id="upcoming-heading"
-                    className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
-                  >
-                    Upcoming &amp; backlog
-                  </h2>
-                  <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-                    <AnimatePresence initial={false}>
-                      {[
-                        ...summary.upcomingTasks,
-                        ...summary.unscheduledOpenTasks,
-                      ]
-                        .slice(0, 6)
-                        .map((task, idx) => renderTaskRow(task, false, idx))}
-                    </AnimatePresence>
-                  </div>
-                </section>
-              </ScrollReveal>
+              <section aria-labelledby="upcoming-heading" className="space-y-2.5">
+                <h2
+                  id="upcoming-heading"
+                  className="text-sm font-semibold text-ink"
+                >
+                  Upcoming &amp; backlog
+                </h2>
+                <div className="surface-card divide-y divide-line overflow-hidden rounded-xl">
+                  <AnimatePresence initial={false}>
+                    {[
+                      ...summary.upcomingTasks,
+                      ...summary.unscheduledOpenTasks,
+                    ]
+                      .slice(0, 6)
+                      .map((task, idx) => renderTaskRow(task, false, idx))}
+                  </AnimatePresence>
+                </div>
+              </section>
             )}
           </div>
 
-          {/* Right Column: Habits & 7-Day Focus History */}
+          {/* Right 5 Cols: Daily Habits */}
           <div className="space-y-6 lg:col-span-5">
-            <ScrollReveal>
-              <section aria-labelledby="habits-heading" className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2
-                    id="habits-heading"
-                    className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
-                  >
-                    Daily habits
-                  </h2>
-                  <Link
-                    to="/habits"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
-                  >
-                    <span>Manage</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
+            <section aria-labelledby="habits-heading" className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2
+                  id="habits-heading"
+                  className="text-sm font-semibold text-ink"
+                >
+                  Daily habits
+                </h2>
+                <Link
+                  to="/habits"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                >
+                  <span>Manage</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
 
-                {summary.habits.length > 0 ? (
-                  <StaggerGroup className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-                    {summary.habits.map((habit) => (
+              {summary.habits.length > 0 ? (
+                <StaggerGroup
+                  immediate
+                  className="surface-card divide-y divide-line overflow-hidden rounded-xl"
+                >
+                  {summary.habits.map((habit) => {
+                    const weekPct = Math.min(
+                      100,
+                      Math.round((habit.weeklyCompletedCount / 7) * 100),
+                    );
+                    return (
                       <StaggerItem
                         key={habit.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3"
+                        className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-subtle/50"
                       >
                         <motion.button
                           type="button"
@@ -718,66 +741,107 @@ export function DashboardPage() {
                           onClick={() =>
                             handleToggleHabit(habit.id, habit.completedToday)
                           }
-                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
                         >
                           {habit.completedToday ? (
                             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
                             </span>
                           ) : (
                             <Circle
-                              className="h-5 w-5 shrink-0 text-zinc-300 dark:text-zinc-600"
+                              className="h-5 w-5 shrink-0 text-line-strong transition-colors hover:text-brand"
                               aria-hidden="true"
                             />
                           )}
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p
                               className={`truncate text-sm font-medium ${
                                 habit.completedToday
-                                  ? "text-zinc-500 line-through dark:text-zinc-400"
-                                  : "text-zinc-900 dark:text-zinc-100"
+                                  ? "text-ink-muted line-through"
+                                  : "text-ink"
                               }`}
                             >
                               {habit.name}
                             </p>
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {habit.weeklyCompletedCount}/7 days this week
-                            </p>
+                            <div className="mt-1 flex items-center gap-2">
+                              <div className="h-1 w-16 overflow-hidden rounded-full bg-subtle">
+                                <div
+                                  className="h-full rounded-full bg-teal-600 dark:bg-teal-400"
+                                  style={{ width: `${weekPct}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                                {habit.weeklyCompletedCount}/7 wk
+                              </span>
+                            </div>
                           </div>
                         </motion.button>
 
-                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium tabular-nums text-zinc-600 dark:text-zinc-300">
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium tabular-nums text-ink-secondary">
                           <Flame
                             className={`h-3.5 w-3.5 ${
                               habit.currentStreak > 0
                                 ? "text-amber-500"
-                                : "text-zinc-300 dark:text-zinc-600"
+                                : "text-line-strong"
                             }`}
                             aria-hidden="true"
                           />
                           {habit.currentStreak}d
                         </span>
                       </StaggerItem>
-                    ))}
-                  </StaggerGroup>
-                ) : (
-                  <EmptyState
-                    title="No habits added yet"
-                    description="Track repeating routines like morning planning, exercise, or reading to build consistent streaks."
-                    action={
-                      <Link to="/habits">
-                        <Button variant="secondary" size="sm">
-                          Create your first habit
-                        </Button>
-                      </Link>
-                    }
-                  />
-                )}
-              </section>
-            </ScrollReveal>
+                    );
+                  })}
+                </StaggerGroup>
+              ) : (
+                <EmptyState
+                  icon={<Flame className="h-4 w-4" />}
+                  title="No habits added yet"
+                  description="Track repeating routines like morning planning, exercise, or reading to build consistent streaks."
+                  action={
+                    <Link to="/habits">
+                      <Button variant="secondary" size="sm">
+                        Create your first habit
+                      </Button>
+                    </Link>
+                  }
+                />
+              )}
+            </section>
           </div>
         </div>
       ) : null}
+
+      {/* Insights & Deep-Work Telemetry */}
+      <div className="space-y-6 border-t border-line pt-7">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-base font-semibold tracking-tight text-ink">
+              Productivity insights &amp; rhythm
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Long-term consistency trends and hourly deep-work readiness derived from completed focus blocks.
+            </p>
+          </div>
+        </div>
+
+        <ScrollReveal delay={0.04}>
+          <ConsistencyGraph
+            profile={energyProfile}
+            loading={energyLoading}
+            error={energyError}
+            onRetry={loadEnergyProfile}
+          />
+        </ScrollReveal>
+
+        <ScrollReveal delay={0.06}>
+          <EnergyProfileCard
+            profile={energyProfile}
+            loading={energyLoading}
+            error={energyError}
+            onRetry={loadEnergyProfile}
+          />
+        </ScrollReveal>
+      </div>
 
       <MorningStartupModal
         open={morningModalOpen}

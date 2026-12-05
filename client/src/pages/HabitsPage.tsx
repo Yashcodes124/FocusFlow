@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Check,
+  CheckCircle2,
   Flame,
   Pencil,
   Plus,
@@ -232,48 +233,121 @@ export function HabitsPage() {
   };
 
   const completedTodayCount = habits.filter((h) => h.completedToday).length;
+  const todayCompletionPct =
+    habits.length > 0
+      ? Math.round((completedTodayCount / habits.length) * 100)
+      : 0;
   const longestStreak = habits.reduce(
     (max, h) => Math.max(max, h.bestStreak),
     0,
   );
+  const weeklyAveragePct =
+    habits.length > 0
+      ? Math.round(
+          (habits.reduce((sum, h) => sum + h.weeklyCompletedCount, 0) /
+            (habits.length * 7)) *
+            100,
+        )
+      : 0;
 
   return (
     <div className="space-y-6">
-      <ScrollReveal immediate yOffset={10}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <ScrollReveal immediate yOffset={8}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-ink">
               Habits
             </h1>
-            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-              <span className="font-mono tabular-nums">
-                <AnimatedNumber value={completedTodayCount} />/{habits.length}
-              </span>{" "}
-              completed today · Longest streak:{" "}
-              <span className="font-mono tabular-nums">
-                <AnimatedNumber value={longestStreak} />d
-              </span>
+            <p className="mt-1 text-sm text-ink-muted">
+              Consistent daily check-ins with timezone-accurate streaks and 7-day cadence tracking.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => setAiBreakdownOpen(true)}
             >
-              <Sparkles
-                className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                aria-hidden="true"
-              />
-              AI Break Down Habit
+              <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <span>AI Break Down Habit</span>
             </Button>
-            <Button onClick={() => openCreateModal()}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New habit
+            <Button size="sm" onClick={() => openCreateModal()}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New habit</span>
             </Button>
           </div>
         </div>
       </ScrollReveal>
+
+      {/* Summary Strip */}
+      {habits.length > 0 && (
+        <ScrollReveal immediate delay={0.02} yOffset={6}>
+          <div className="surface-card grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="p-4 sm:px-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-ink-muted">
+                  Completed today
+                </span>
+                <CheckCircle2
+                  className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                <p className="font-mono text-2xl font-semibold tabular-nums text-ink">
+                  <AnimatedNumber value={completedTodayCount} />
+                  <span className="text-base font-normal text-ink-muted">
+                    /{habits.length}
+                  </span>
+                </p>
+                <span className="font-mono text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {todayCompletionPct}%
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+                <div
+                  className="h-full rounded-full bg-emerald-600 transition-all duration-300 dark:bg-emerald-500"
+                  style={{ width: `${todayCompletionPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="p-4 sm:px-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-ink-muted">
+                  7-day consistency
+                </span>
+                <Flame className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
+                <AnimatedNumber value={weeklyAveragePct} format={(v) => `${Math.round(v)}%`} />
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Average completion across active routines
+              </p>
+            </div>
+
+            <div className="p-4 sm:px-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-ink-muted">
+                  Best streak
+                </span>
+                <Trophy className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
+                <AnimatedNumber value={longestStreak} />
+                <span className="ml-0.5 text-base font-normal text-ink-muted">
+                  days
+                </span>
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Personal record across tracked habits
+              </p>
+            </div>
+          </div>
+        </ScrollReveal>
+      )}
 
       {error && <ErrorBanner message={error} onRetry={loadHabits} />}
 
@@ -281,6 +355,7 @@ export function HabitsPage() {
         <LoadingRows count={4} />
       ) : habits.length === 0 ? (
         <EmptyState
+          icon={<Flame className="h-4 w-4" />}
           title="Build your first daily habit"
           description="Track consistent routines with honest day-by-day check-ins and automatic streak tracking."
           action={
@@ -290,10 +365,7 @@ export function HabitsPage() {
                 size="sm"
                 onClick={() => setAiBreakdownOpen(true)}
               >
-                <Sparkles
-                  className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                  aria-hidden="true"
-                />
+                <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
                 AI Break Down Habit
               </Button>
               <Button size="sm" onClick={() => openCreateModal()}>
@@ -305,7 +377,7 @@ export function HabitsPage() {
         />
       ) : (
         <ScrollReveal immediate delay={0.04}>
-          <div className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="surface-card divide-y divide-line overflow-hidden rounded-xl">
             <AnimatePresence initial={false}>
               {habits.map((habit, idx) => {
                 const todayEntry = habit.recent7Days[habit.recent7Days.length - 1];
@@ -315,8 +387,8 @@ export function HabitsPage() {
                 return (
                   <ListRowMotion
                     key={habit.id}
-                    delay={Math.min(idx * 0.045, 0.25)}
-                    className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+                    delay={Math.min(idx * 0.04, 0.2)}
+                    className="flex flex-col gap-4 p-4 transition-colors hover:bg-subtle/40 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                   >
                     {/* Left: Check-in CTA + Name + Meta */}
                     <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -333,147 +405,151 @@ export function HabitsPage() {
                             ? `Uncheck "${habit.name}" for today`
                             : `Check in "${habit.name}" for today`
                         }
-                        className={`mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 ${
                           habit.completedToday
                             ? "border-emerald-600 bg-emerald-600 text-white"
-                            : "border-zinc-300 bg-white hover:border-teal-700 dark:border-zinc-600 dark:bg-zinc-900"
+                            : "border-line-strong bg-surface hover:border-brand"
                         }`}
                       >
                         {habit.completedToday && (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
                         )}
                       </motion.button>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: habit.color }}
-                        aria-hidden="true"
-                      />
-                      <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        {habit.name}
-                      </h2>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: habit.color }}
+                            aria-hidden="true"
+                          />
+                          <h2 className="truncate text-sm font-semibold text-ink">
+                            {habit.name}
+                          </h2>
+                        </div>
+
+                        {habit.description && (
+                          <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                            {habit.description}
+                          </p>
+                        )}
+
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+                          <span className="inline-flex items-center gap-1 font-mono font-medium tabular-nums text-ink-secondary">
+                            <Flame
+                              className={`h-3.5 w-3.5 ${
+                                habit.currentStreak > 0
+                                  ? "text-amber-500"
+                                  : "text-line-strong"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {habit.currentStreak}d current
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                            <Trophy
+                              className="h-3.5 w-3.5 text-ink-muted/70"
+                              aria-hidden="true"
+                            />
+                            {habit.bestStreak}d best
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            {habit.weeklyCompletedCount}/7 wk ({weeklyPct}%)
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            {habit.estimatedMinutes ?? 15}m/day
+                          </span>
+                        </div>
+
+                        {(habit.pitfallsToAvoid?.length ?? 0) > 0 && (
+                          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                            <AlertTriangle
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              Avoid: {habit.pitfallsToAvoid.join(" · ")}
+                            </span>
+                          </p>
+                        )}
+                      </div>
                     </div>
 
-                    {habit.description && (
-                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                        {habit.description}
-                      </p>
-                    )}
+                    {/* Right: 7-Day Interactive History Grid + Actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-4 pl-9 lg:justify-end lg:pl-0">
+                      <div
+                        className="flex items-center gap-1.5"
+                        role="group"
+                        aria-label={`Last 7 days history for ${habit.name}`}
+                      >
+                        {habit.recent7Days.map((day, dayIdx) => {
+                          const label = new Intl.DateTimeFormat(undefined, {
+                            weekday: "narrow",
+                            timeZone: "UTC",
+                          }).format(new Date(`${day.date}T12:00:00.000Z`));
+                          const cellBusy = busyKey === `${habit.id}:${day.date}`;
+                          const isTodayCell =
+                            dayIdx === habit.recent7Days.length - 1;
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-zinc-700 dark:text-zinc-200">
-                        <Flame
-                          className={`h-3.5 w-3.5 ${
-                            habit.currentStreak > 0
-                              ? "text-amber-500"
-                              : "text-zinc-300 dark:text-zinc-600"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        {habit.currentStreak}d current
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                        <Trophy
-                          className="h-3.5 w-3.5 text-zinc-400"
-                          aria-hidden="true"
-                        />
-                        {habit.bestStreak}d best
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">
-                        {habit.weeklyCompletedCount}/7 this week ({weeklyPct}%)
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">
-                        {habit.estimatedMinutes ?? 15}m/day
-                      </span>
-                    </div>
+                          return (
+                            <motion.button
+                              key={day.date}
+                              type="button"
+                              whileTap={TACTILE_TAP}
+                              disabled={cellBusy}
+                              onClick={() =>
+                                handleToggleDate(habit, day.date, day.completed)
+                              }
+                              title={`${day.date}: ${day.completed ? "Completed" : "Missed"}`}
+                              aria-label={`${habit.name} on ${day.date}: ${day.completed ? "completed" : "not completed"}`}
+                              aria-pressed={day.completed}
+                              className={`flex h-9 w-8 cursor-pointer flex-col items-center justify-center rounded-lg border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 ${
+                                day.completed
+                                  ? "border-emerald-600 bg-emerald-600 text-white shadow-2xs"
+                                  : isTodayCell
+                                    ? "border-brand/50 bg-surface text-ink hover:border-brand"
+                                    : "border-line bg-subtle/70 text-ink-muted hover:border-line-strong hover:text-ink"
+                              }`}
+                            >
+                              <span>{label}</span>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
 
-                    {(habit.pitfallsToAvoid?.length ?? 0) > 0 && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                        <AlertTriangle
-                          className="h-3.5 w-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">
-                          Avoid: {habit.pitfallsToAvoid.join(" · ")}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right: 7-Day Interactive History Grid + Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-4 pl-9 lg:justify-end lg:pl-0">
-                  <div
-                    className="flex items-center gap-1.5"
-                    role="group"
-                    aria-label={`Last 7 days history for ${habit.name}`}
-                  >
-                    {habit.recent7Days.map((day) => {
-                      const label = new Intl.DateTimeFormat(undefined, {
-                        weekday: "narrow",
-                        timeZone: "UTC",
-                      }).format(new Date(`${day.date}T12:00:00.000Z`));
-                      const cellBusy = busyKey === `${habit.id}:${day.date}`;
-
-                      return (
+                      <div className="flex items-center gap-1">
                         <motion.button
-                          key={day.date}
                           type="button"
                           whileTap={TACTILE_TAP}
-                          disabled={cellBusy}
-                          onClick={() =>
-                            handleToggleDate(habit, day.date, day.completed)
-                          }
-                          title={`${day.date}: ${day.completed ? "Completed" : "Missed"}`}
-                          aria-label={`${habit.name} on ${day.date}: ${day.completed ? "completed" : "not completed"}`}
-                          aria-pressed={day.completed}
-                          className={`flex h-9 w-8 cursor-pointer flex-col items-center justify-center rounded-md border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                            day.completed
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
-                          }`}
+                          onClick={() => navigate(`/focus?habitId=${habit.id}`)}
+                          title="Enter Focus Mode for this habit"
+                          aria-label={`Focus on habit "${habit.name}"`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-subtle hover:text-brand"
                         >
-                          <span>{label}</span>
+                          <Timer className="h-4 w-4" aria-hidden="true" />
                         </motion.button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <motion.button
-                      type="button"
-                      whileTap={TACTILE_TAP}
-                      onClick={() => navigate(`/focus?habitId=${habit.id}`)}
-                      title="Enter Focus Mode for this habit"
-                      aria-label={`Focus on habit "${habit.name}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-teal-400"
-                    >
-                      <Timer className="h-4 w-4" aria-hidden="true" />
-                    </motion.button>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(habit)}
-                      aria-label={`Edit habit "${habit.name}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyKey === habit.id}
-                      onClick={() => handleDelete(habit)}
-                      aria-label={`Delete habit "${habit.name}"`}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(habit)}
+                          aria-label={`Edit habit "${habit.name}"`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyKey === habit.id}
+                          onClick={() => handleDelete(habit)}
+                          aria-label={`Delete habit "${habit.name}"`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
                   </ListRowMotion>
                 );
               })}
@@ -542,7 +618,7 @@ export function HabitsPage() {
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
+            <legend className="text-[13px] font-medium text-ink-secondary">
               Indicator color
             </legend>
             <div className="flex items-center gap-2.5">
@@ -553,9 +629,9 @@ export function HabitsPage() {
                   onClick={() => setValue("color", hex)}
                   aria-label={`Select color ${hex}`}
                   aria-pressed={selectedColor === hex}
-                  className={`h-8 w-8 rounded-full transition-transform ${
+                  className={`h-7 w-7 cursor-pointer rounded-full transition-transform ${
                     selectedColor === hex
-                      ? "ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-zinc-900"
+                      ? "ring-2 ring-brand ring-offset-2 ring-offset-elevated"
                       : "hover:scale-105"
                   }`}
                   style={{ backgroundColor: hex }}
@@ -570,7 +646,7 @@ export function HabitsPage() {
             placeholder="e.g. Skipping on travel days or starting too late at night…"
           />
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>

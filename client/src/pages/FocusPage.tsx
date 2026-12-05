@@ -966,14 +966,14 @@ export function FocusPage() {
 
           <section
             aria-label="Focus timer"
-            className="rounded-xl border border-zinc-200 bg-white p-6 sm:p-8 dark:border-zinc-800 dark:bg-zinc-900"
+            className="surface-card rounded-2xl p-6 sm:p-8"
           >
-            {/* Timer Header: Mode Tabs + Live Sync Status Pill */}
+            {/* Timer Header: Mode Tabs + Live Sync Status */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div
                 role="tablist"
                 aria-label="Session mode"
-                className="inline-flex w-full rounded-lg bg-zinc-100 p-1 sm:w-auto dark:bg-zinc-800"
+                className="inline-flex w-full rounded-lg border border-line bg-subtle p-1 sm:w-auto"
               >
                 {(["FOCUS", "SHORT_BREAK", "LONG_BREAK"] as FocusMode[]).map(
                   (mode) => {
@@ -986,10 +986,10 @@ export function FocusPage() {
                         aria-selected={active}
                         disabled={timer.running || Boolean(timer.sessionId)}
                         onClick={() => handleSelectMode(mode)}
-                        className={`relative min-h-[36px] flex-1 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
+                        className={`relative min-h-[34px] flex-1 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none disabled:cursor-not-allowed ${
                           active
-                            ? "text-zinc-900 dark:text-zinc-100"
-                            : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                            ? "text-ink"
+                            : "text-ink-muted hover:text-ink"
                         }`}
                       >
                         {active && (
@@ -997,7 +997,7 @@ export function FocusPage() {
                             layoutId="focus-mode-tab-indicator"
                             transition={SPRING_TAB}
                             aria-hidden="true"
-                            className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-zinc-900"
+                            className="absolute inset-0 rounded-md bg-surface shadow-2xs ring-1 ring-line"
                           />
                         )}
                         <span className="relative z-10">{MODE_LABELS[mode]}</span>
@@ -1020,37 +1020,104 @@ export function FocusPage() {
               </span>
             </div>
 
-            {/* Clock Display */}
-            <div className="my-10 text-center">
-              <p
-                data-testid="focus-clock"
-                className="font-mono text-6xl font-semibold tracking-tight tabular-nums text-zinc-900 sm:text-7xl dark:text-zinc-100"
-              >
-                {formatTimerClock(remainingSeconds)}
-              </p>
-              <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
+            {/* Precision Radial Chronometer Display */}
+            <div className="my-8 flex flex-col items-center text-center">
+              <div className="relative flex h-[236px] w-[236px] items-center justify-center sm:h-[260px] sm:w-[260px]">
+                <svg
+                  viewBox="0 0 240 240"
+                  className="h-full w-full -rotate-90"
+                  aria-hidden="true"
+                >
+                  {/* Subtle 12-interval architectural dial ticks */}
+                  {Array.from({ length: 12 }).map((_, i) => {
+                    const angle = (i * 30 * Math.PI) / 180;
+                    const x1 = 120 + Math.cos(angle) * 112;
+                    const y1 = 120 + Math.sin(angle) * 112;
+                    const x2 = 120 + Math.cos(angle) * 117;
+                    const y2 = 120 + Math.sin(angle) * 117;
+                    return (
+                      <line
+                        key={i}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="currentColor"
+                        strokeWidth={i % 3 === 0 ? "1.6" : "1"}
+                        className="text-line-strong/70"
+                      />
+                    );
+                  })}
+                  {/* Track */}
+                  <circle
+                    cx="120"
+                    cy="120"
+                    r="102"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="4.5"
+                    className="text-subtle"
+                  />
+                  {/* Active Progress Arc */}
+                  <circle
+                    cx="120"
+                    cy="120"
+                    r="102"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 102}
+                    strokeDashoffset={
+                      2 * Math.PI * 102 * (1 - Math.min(100, Math.max(0, progressPct)) / 100)
+                    }
+                    className={`transition-[stroke-dashoffset] duration-300 ease-out ${
+                      timer.mode === "FOCUS"
+                        ? "text-brand"
+                        : "text-indigo-500 dark:text-indigo-400"
+                    }`}
+                  />
+                </svg>
+
+                <div className="absolute inset-0 flex flex-col items-center justify-center px-6">
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+                    {timer.running
+                      ? MODE_LABELS[timer.mode]
+                      : timer.sessionId
+                        ? "Paused"
+                        : "Ready"}
+                  </span>
+                  <p
+                    data-testid="focus-clock"
+                    className="mt-1.5 font-mono text-5xl font-semibold tracking-tight tabular-nums text-ink sm:text-[56px]"
+                  >
+                    {formatTimerClock(remainingSeconds)}
+                  </p>
+                  <span className="mt-1.5 font-mono text-[11px] tabular-nums text-ink-muted">
+                    {progressPct > 0
+                      ? `${Math.round(progressPct)}% elapsed`
+                      : `${Math.round(timer.plannedSeconds / 60)}m block`}
+                  </span>
+                </div>
+              </div>
+
+              <p className="mt-4 max-w-md truncate text-sm text-ink-secondary">
                 {timer.taskTitle
                   ? `Working on: ${timer.taskTitle}`
                   : "No task or habit linked — optional below"}
               </p>
-
-              {/* Thin progress bar */}
-              <div className="mx-auto mt-6 h-1.5 max-w-md overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-teal-700 transition-all duration-300 dark:bg-teal-600"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
             </div>
 
             {/* Primary Controls */}
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               {!timer.running ? (
                 <Button
                   size="lg"
+                  variant="accent"
                   loading={submitting}
                   onClick={handleStartOrResume}
                   data-testid="focus-start-resume-btn"
+                  className="min-w-[164px]"
                 >
                   <Play className="h-4 w-4" aria-hidden="true" />
                   {timer.sessionId ? "Resume" : "Start session"}
@@ -1062,6 +1129,7 @@ export function FocusPage() {
                   disabled={submitting}
                   onClick={() => openPauseContextModal("pause")}
                   data-testid="focus-pause-btn"
+                  className="min-w-[140px]"
                 >
                   <Pause className="h-4 w-4" aria-hidden="true" />
                   Pause
@@ -1076,7 +1144,7 @@ export function FocusPage() {
                   onClick={() => handleCompleteActiveSession(timer)}
                   data-testid="focus-complete-btn"
                 >
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   Complete &amp; log
                 </Button>
               )}
@@ -1106,11 +1174,11 @@ export function FocusPage() {
             </div>
 
             {/* Session Configuration */}
-            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-zinc-200 pt-6 sm:grid-cols-3 dark:border-zinc-800">
+            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-line pt-6 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <label
                   htmlFor="focus-task-select"
-                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                  className="block text-xs font-medium text-ink-secondary"
                 >
                   Linked task
                 </label>
@@ -1119,7 +1187,7 @@ export function FocusPage() {
                   value={timer.taskId ?? ""}
                   onChange={(e) => handleTaskChange(e.target.value)}
                   disabled={timer.running || Boolean(timer.sessionId)}
-                  className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="min-h-[38px] w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-60"
                 >
                   <option value="">No task linked</option>
                   {openTasks.map((t) => (
@@ -1133,7 +1201,7 @@ export function FocusPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="focus-habit-select"
-                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                  className="block text-xs font-medium text-ink-secondary"
                 >
                   Linked habit
                 </label>
@@ -1142,7 +1210,7 @@ export function FocusPage() {
                   value={selectedHabitId}
                   onChange={(e) => handleHabitChange(e.target.value)}
                   disabled={timer.running || Boolean(timer.sessionId)}
-                  className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="min-h-[38px] w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-60"
                 >
                   <option value="">No habit linked</option>
                   {habits.map((h) => (
@@ -1156,7 +1224,7 @@ export function FocusPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="focus-duration-input"
-                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                  className="block text-xs font-medium text-ink-secondary"
                 >
                   Duration (min)
                 </label>
@@ -1172,7 +1240,7 @@ export function FocusPage() {
                       Number.parseInt(e.target.value, 10) || 25,
                     )
                   }
-                  className="min-h-[40px] w-full rounded-lg border border-zinc-300 bg-white px-3 font-mono text-sm tabular-nums text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="min-h-[38px] w-full rounded-lg border border-line-strong bg-surface px-3 font-mono text-sm tabular-nums text-ink focus:border-brand focus:outline-none disabled:opacity-60"
                 />
               </div>
             </div>
@@ -1309,10 +1377,10 @@ export function FocusPage() {
         {/* Right Column: Real Stats & Recent Sessions */}
         <div className="space-y-6 lg:col-span-5">
           <ScrollReveal immediate delay={0.08}>
-            <div className="grid grid-cols-3 divide-x divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="surface-card grid grid-cols-3 divide-x divide-line overflow-hidden rounded-xl">
               <div className="p-4">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">Today</p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                <p className="text-xs text-ink-muted">Today</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
                   {overview ? (
                     <AnimatedNumber
                       value={overview.todayFocusMinutes}
@@ -1324,10 +1392,8 @@ export function FocusPage() {
                 </p>
               </div>
               <div className="p-4">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Sessions
-                </p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                <p className="text-xs text-ink-muted">Sessions</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
                   {overview ? (
                     <AnimatedNumber value={overview.todayCompletedSessions} />
                   ) : (
@@ -1336,10 +1402,8 @@ export function FocusPage() {
                 </p>
               </div>
               <div className="p-4">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  7 days
-                </p>
-                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                <p className="text-xs text-ink-muted">7 days</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
                   {overview ? (
                     <AnimatedNumber
                       value={overview.weeklyFocusMinutes}
@@ -1361,12 +1425,12 @@ export function FocusPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="recent-sessions-heading"
-                  className="text-sm font-semibold text-zinc-900 dark:text-zinc-100"
+                  className="text-sm font-semibold text-ink"
                 >
                   Recent sessions
                 </h2>
                 {energyProfile && energyProfile.totalSessions30d > 0 && (
-                  <span className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span className="font-mono text-xs tabular-nums text-ink-muted">
                     Capacity {energyProfile.cognitiveCapacityScore}/100
                   </span>
                 )}
@@ -1380,18 +1444,18 @@ export function FocusPage() {
               ) : (
                 <StaggerGroup
                   immediate
-                  className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
+                  className="surface-card divide-y divide-line overflow-hidden rounded-xl"
                 >
                   {overview.recentSessions.slice(0, 8).map((s) => (
                     <StaggerItem
                       key={s.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-subtle/50"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                        <p className="truncate font-medium text-ink">
                           {s.taskTitle || MODE_LABELS[s.sessionType]}
                         </p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        <p className="text-xs text-ink-muted">
                           {MODE_LABELS[s.sessionType]} ·{" "}
                           {s.state === "ABANDONED"
                             ? "Ended early"
@@ -1402,7 +1466,7 @@ export function FocusPage() {
                                 : "In progress"}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">
+                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-ink-secondary">
                         {Math.max(1, Math.round(s.actualSeconds / 60))}m
                       </span>
                     </StaggerItem>

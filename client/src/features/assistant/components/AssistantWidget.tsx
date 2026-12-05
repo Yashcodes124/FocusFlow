@@ -331,9 +331,12 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
             aria-label="Open FocusFlow Assistant"
             aria-expanded={open}
             data-testid="assistant-launcher"
-            className="fixed bottom-5 right-5 z-40 inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-900 px-4 text-sm font-medium text-white shadow-lg shadow-zinc-900/15 whitespace-nowrap shrink-0 transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-950 dark:shadow-black/40 dark:hover:bg-white dark:focus-visible:ring-offset-zinc-950"
+            className="fixed bottom-5 right-5 z-40 inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-slate-800/80 bg-slate-900 px-4 text-sm font-medium text-white shadow-lg shadow-slate-950/20 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-100 dark:text-slate-950 dark:shadow-black/50 dark:hover:bg-white dark:focus-visible:ring-offset-slate-950"
           >
-            <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <MessageSquare
+              className="h-4 w-4 shrink-0 text-teal-400 dark:text-teal-700"
+              aria-hidden="true"
+            />
             <span>Assistant</span>
           </motion.button>
         )}
@@ -356,7 +359,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18, ease: FOCUS_EASE }}
               onClick={closeDrawer}
-              className="fixed inset-0 bg-zinc-950/35"
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]"
             />
 
             {/* Drawer Surface */}
@@ -365,18 +368,15 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ duration: 0.22, ease: FOCUS_EASE }}
-              className="relative z-10 flex h-full w-full max-w-[400px] flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+              className="relative z-10 flex h-full w-full max-w-[400px] flex-col border-l border-line bg-elevated shadow-2xl"
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+              <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
                 <div className="min-w-0">
-                  <h2
-                    className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
-                    style={{ fontFamily: "var(--font-display)" }}
-                  >
+                  <h2 className="text-base font-semibold tracking-tight text-ink">
                     FocusFlow Assistant
                   </h2>
-                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="mt-0.5 text-xs text-ink-secondary">
                     Voice or text commands for your workspace
                   </p>
                 </div>
@@ -388,7 +388,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                       onClick={handleClearConversation}
                       aria-label="Clear assistant conversation"
                       title="Clear conversation"
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                     >
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -397,7 +397,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                     type="button"
                     onClick={closeDrawer}
                     aria-label="Close FocusFlow Assistant"
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -412,14 +412,14 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                 {messages.length === 0 ? (
                   <div className="flex h-full flex-col justify-between gap-6">
                     <div className="space-y-4">
-                      <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+                      <p className="text-sm leading-relaxed text-ink-secondary">
                         Speak or type a natural-language command to create or
                         update tasks, check in habits, jot down notes, or
                         control your focus timer.
                       </p>
 
                       <div className="space-y-2">
-                        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        <p className="text-xs font-medium text-ink-muted">
                           Try asking
                         </p>
                         <div className="space-y-1.5">
@@ -429,7 +429,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                               type="button"
                               disabled={sending}
                               onClick={() => void submitCommand(cmd, "text")}
-                              className="flex min-h-[40px] w-full cursor-pointer items-center rounded-lg border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-left text-xs font-medium text-zinc-700 transition-colors hover:border-teal-600/40 hover:bg-teal-50/50 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-200 dark:hover:border-teal-500/40 dark:hover:bg-teal-950/30 dark:hover:text-zinc-100"
+                              className="flex min-h-[40px] w-full cursor-pointer items-center rounded-lg border border-line bg-subtle/60 px-3 py-2 text-left text-xs font-medium text-ink-secondary transition-colors hover:border-teal-600/40 hover:bg-teal-50/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 dark:hover:border-teal-500/40 dark:hover:bg-teal-950/30"
                             >
                               {cmd}
                             </button>
@@ -438,7 +438,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                       </div>
                     </div>
 
-                    <p className="text-xs text-zinc-400 dark:text-zinc-500">
+                    <p className="text-xs text-ink-muted">
                       {speechSupported
                         ? "Tap the microphone to speak, or type a command below."
                         : "Voice input isn't supported in this browser — type a command below."}
@@ -456,11 +456,13 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                           className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                         >
                           <div
-                            data-testid={isUser ? "assistant-user-message" : "assistant-reply"}
+                            data-testid={
+                              isUser ? "assistant-user-message" : "assistant-reply"
+                            }
                             className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
                               isUser
-                                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                                : "border border-zinc-200/80 bg-zinc-50 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-100"
+                                ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950"
+                                : "border border-line bg-subtle text-ink"
                             }`}
                           >
                             <p className="whitespace-pre-wrap break-words">
@@ -469,7 +471,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                           </div>
 
                           {isUser && msg.source === "voice" && (
-                            <span className="mt-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+                            <span className="mt-1 text-[11px] text-ink-muted">
                               Voice command
                             </span>
                           )}
@@ -477,10 +479,10 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                           {!isUser && completedActions.length > 0 && (
                             <div
                               data-testid="assistant-action-summary"
-                              className="mt-1.5 flex max-w-[92%] items-start gap-1.5 text-xs text-zinc-500 dark:text-zinc-400"
+                              className="mt-1.5 flex max-w-[92%] items-start gap-1.5 text-xs text-ink-secondary"
                             >
                               <Check
-                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-400"
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand"
                                 aria-hidden="true"
                               />
                               <span className="leading-snug">
@@ -498,10 +500,10 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                       <div
                         role="status"
                         aria-live="polite"
-                        className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400"
+                        className="flex items-center gap-2 text-xs text-ink-secondary"
                       >
                         <Loader2
-                          className="h-3.5 w-3.5 animate-spin text-teal-700 dark:text-teal-400"
+                          className="h-3.5 w-3.5 animate-spin text-brand"
                           aria-hidden="true"
                         />
                         <span>Working on your workspace…</span>
@@ -511,7 +513,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                     {requestError && (
                       <div
                         role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                        className="rounded-lg border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-300"
                       >
                         <div className="flex items-start gap-2">
                           <AlertCircle
@@ -526,7 +528,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                                 onClick={() =>
                                   void submitCommand(lastFailedCommand, "text")
                                 }
-                                className="cursor-pointer font-medium text-red-800 underline underline-offset-2 hover:text-red-950 dark:text-red-200 dark:hover:text-white"
+                                className="cursor-pointer font-medium text-rose-800 underline underline-offset-2 hover:text-rose-950 dark:text-rose-200 dark:hover:text-white"
                               >
                                 Retry last command
                               </button>
@@ -542,7 +544,7 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
               </div>
 
               {/* Input Dock */}
-              <div className="border-t border-zinc-200 bg-white px-4 py-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="border-t border-line bg-surface px-4 py-3.5">
                 {isListening && (
                   <div
                     role="status"
@@ -594,8 +596,8 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                     }
                     className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-45 ${
                       isListening
-                        ? "border-teal-600 bg-teal-700 text-white hover:bg-teal-800 dark:border-teal-500 dark:bg-teal-600"
-                        : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        ? "border-teal-600 bg-teal-700 text-white hover:bg-teal-800 dark:border-teal-500 dark:bg-teal-500 dark:text-slate-950"
+                        : "border-line-strong bg-surface text-ink-secondary hover:bg-surface-hover hover:text-ink"
                     }`}
                   >
                     {isListening ? (
@@ -621,12 +623,13 @@ export function AssistantWidget({ onWorkspaceMutated }: AssistantWidgetProps) {
                     }
                     disabled={sending}
                     autoComplete="off"
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-teal-500"
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 disabled:opacity-60 dark:focus:border-teal-400"
                   />
 
                   <Button
                     type="submit"
                     size="md"
+                    variant="accent"
                     disabled={sending || inputValue.trim().length === 0}
                     loading={sending}
                     aria-label="Send command"

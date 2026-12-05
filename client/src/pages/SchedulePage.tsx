@@ -558,13 +558,13 @@ export function SchedulePage() {
   return (
     <div className="space-y-6" data-testid="schedule-page">
       {/* Header Row */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            Glass-Box Day Timeline · {timezone} · {formatHourLabel(workdayStartHour)} –{" "}
+          <p className="font-mono text-xs tabular-nums text-ink-muted">
+            Day Timeline · {timezone} · {formatHourLabel(workdayStartHour)} –{" "}
             {formatHourLabel(workdayEndHour)}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
             {formatDateHeading(selectedDate)}
           </h1>
         </div>
@@ -573,7 +573,7 @@ export function SchedulePage() {
         <div className="flex flex-wrap items-center gap-2">
           {/* Date Switcher */}
           <div
-            className="inline-flex items-center rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
+            className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 shadow-xs"
             role="group"
             aria-label="Date navigation"
           >
@@ -581,7 +581,7 @@ export function SchedulePage() {
               type="button"
               onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
               aria-label="Previous day"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -591,7 +591,7 @@ export function SchedulePage() {
               className={`h-8 cursor-pointer rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors ${
                 isToday
                   ? "bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
-                  : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
               }`}
             >
               Today
@@ -601,7 +601,7 @@ export function SchedulePage() {
               onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
               aria-label="Next day"
               data-testid="schedule-next-day-btn"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -626,17 +626,17 @@ export function SchedulePage() {
               <form
                 onSubmit={handleAddManualMeeting}
                 data-testid="add-meeting-popover"
-                className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-zinc-200 bg-white p-4 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
+                className="surface-elevated absolute right-0 z-30 mt-2 w-80 rounded-xl p-4"
               >
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                <div className="mb-3 flex items-center justify-between border-b border-line pb-2.5">
+                  <h2 className="text-sm font-semibold text-ink">
                     Block Manual Meeting
                   </h2>
                   <button
                     type="button"
                     aria-label="Close meeting popover"
                     onClick={() => setMeetingPopoverOpen(false)}
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    className="rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -646,7 +646,7 @@ export function SchedulePage() {
                   <div>
                     <label
                       htmlFor="manual-meeting-title"
-                      className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                      className="mb-1 block text-xs font-medium text-ink-secondary"
                     >
                       Title
                     </label>
@@ -657,14 +657,14 @@ export function SchedulePage() {
                       placeholder="e.g., Product Sync"
                       value={meetingTitle}
                       onChange={(e) => setMeetingTitle(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 dark:focus:border-teal-400"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label
                         htmlFor="manual-meeting-start"
-                        className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                        className="mb-1 block text-xs font-medium text-ink-secondary"
                       >
                         Start
                       </label>
@@ -674,13 +674,13 @@ export function SchedulePage() {
                         required
                         value={meetingStart}
                         onChange={(e) => setMeetingStart(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 font-mono text-sm tabular-nums text-zinc-900 focus:border-teal-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-2 font-mono text-sm tabular-nums text-ink focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 dark:focus:border-teal-400"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="manual-meeting-end"
-                        className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                        className="mb-1 block text-xs font-medium text-ink-secondary"
                       >
                         End
                       </label>
@@ -690,7 +690,7 @@ export function SchedulePage() {
                         required
                         value={meetingEnd}
                         onChange={(e) => setMeetingEnd(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 font-mono text-sm tabular-nums text-zinc-900 focus:border-teal-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-2 font-mono text-sm tabular-nums text-ink focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 dark:focus:border-teal-400"
                       />
                     </div>
                   </div>
@@ -737,33 +737,33 @@ export function SchedulePage() {
             {calendarPopoverOpen && (
               <div
                 data-testid="google-calendar-popover"
-                className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-zinc-200 bg-white p-4 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
+                className="surface-elevated absolute right-0 z-30 mt-2 w-80 rounded-xl p-4"
               >
-                <div className="mb-2 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                <div className="mb-2.5 flex items-center justify-between border-b border-line pb-2">
+                  <h2 className="text-sm font-semibold text-ink">
                     Google Calendar Sync
                   </h2>
                   <button
                     type="button"
                     aria-label="Close calendar menu"
                     onClick={() => setCalendarPopoverOpen(false)}
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    className="rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
 
                 {!calendarStatus?.googleOAuthConfigured ? (
-                  <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+                  <div className="space-y-2 rounded-lg border border-line bg-subtle p-3 text-xs text-ink-secondary">
                     <div className="flex items-start gap-2">
                       <Info
-                        className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-brand"
                         aria-hidden="true"
                       />
                       <p className="leading-relaxed">
                         Manual meetings are active right now. To enable live
                         two-way Google Calendar sync, add{" "}
-                        <code className="font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
+                        <code className="font-mono text-[11px] text-ink">
                           GOOGLE_CALENDAR_*
                         </code>{" "}
                         credentials in your server <code className="font-mono">.env</code>.
@@ -772,21 +772,21 @@ export function SchedulePage() {
                   </div>
                 ) : calendarStatus.connected ? (
                   <div className="space-y-3 text-xs">
-                    <div className="text-zinc-600 dark:text-zinc-400">
+                    <div className="text-ink-secondary">
                       Connected as{" "}
-                      <strong className="font-medium text-zinc-900 dark:text-zinc-100">
+                      <strong className="font-medium text-ink">
                         {calendarStatus.accountEmail || "Google Account"}
                       </strong>
                       {calendarStatus.lastSyncedAt && (
-                        <p className="mt-0.5 text-[11px] text-zinc-500">
+                        <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
                           Last synced{" "}
                           {new Date(calendarStatus.lastSyncedAt).toLocaleTimeString()}
                         </p>
                       )}
                     </div>
 
-                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800">
-                      <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-subtle/50 px-3 py-2">
+                      <span className="font-medium text-ink">
                         Write locked blocks to Google
                       </span>
                       <input
@@ -794,7 +794,7 @@ export function SchedulePage() {
                         checked={calendarStatus.writeBackEnabled}
                         disabled={updatingWriteBack}
                         onChange={handleToggleWriteBack}
-                        className="h-4 w-4 accent-teal-700"
+                        className="h-4 w-4 accent-teal-700 dark:accent-teal-500"
                       />
                     </label>
 
@@ -821,7 +821,7 @@ export function SchedulePage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400">
+                  <div className="space-y-3 text-xs text-ink-secondary">
                     <p>
                       Connect Google Calendar to automatically pull busy meetings
                       and optionally write back locked FocusFlow blocks.
@@ -838,6 +838,7 @@ export function SchedulePage() {
           {/* Primary CTA: Auto-Plan Day */}
           <Button
             size="sm"
+            variant="accent"
             loading={proposing}
             onClick={handleAutoPlan}
             data-testid="auto-plan-day-btn"
@@ -860,7 +861,7 @@ export function SchedulePage() {
         <div
           role="alert"
           data-testid="schedule-conflict-banner"
-          className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/80 dark:bg-amber-950/40"
+          className="flex flex-col gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/80 dark:bg-amber-950/35"
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle
@@ -868,7 +869,7 @@ export function SchedulePage() {
               aria-hidden="true"
             />
             <div className="text-sm">
-              <p className="font-semibold text-amber-900 dark:text-amber-200">
+              <p className="font-semibold text-amber-950 dark:text-amber-200">
                 {schedule.conflicts.length} schedule{" "}
                 {schedule.conflicts.length === 1 ? "conflict" : "conflicts"}{" "}
                 detected
@@ -885,7 +886,7 @@ export function SchedulePage() {
             loading={loadingRebalance}
             onClick={handlePreviewRebalance}
             data-testid="ripple-rebalance-btn"
-            className="border-amber-400 bg-amber-600 text-white hover:bg-amber-700 dark:border-amber-600 dark:bg-amber-600 dark:text-white dark:hover:bg-amber-500"
+            className="border-amber-500/80 bg-amber-600 text-white hover:bg-amber-700 dark:border-amber-600 dark:bg-amber-600 dark:text-white dark:hover:bg-amber-500"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Conflicts Detected — Ripple Rebalance
@@ -897,14 +898,14 @@ export function SchedulePage() {
       {proposedBlocks.length > 0 && (
         <div
           data-testid="ghost-approval-bar"
-          className="sticky top-16 z-20 flex flex-col gap-3 rounded-xl border border-teal-300 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:top-4 dark:border-teal-800 dark:bg-zinc-900/95"
+          className="sticky top-16 z-20 flex flex-col gap-3 rounded-xl border border-teal-500/40 bg-elevated/95 px-4 py-3 shadow-md backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:top-[72px]"
         >
           <div className="text-sm">
-            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+            <span className="font-semibold text-ink">
               {proposedBlocks.length}{" "}
               {proposedBlocks.length === 1 ? "block" : "blocks"} proposed
             </span>{" "}
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs text-ink-muted">
               ({unscheduledTasks.length} unscheduled)
             </span>
           </div>
@@ -922,6 +923,7 @@ export function SchedulePage() {
             </Button>
             <Button
               size="sm"
+              variant="accent"
               loading={locking}
               onClick={handleLockPlan}
               data-testid="lock-ghost-plan-btn"
@@ -936,36 +938,42 @@ export function SchedulePage() {
       {/* Main Hourly Day Timeline Grid */}
       <section
         aria-label="Hourly day timeline"
-        className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+        className="surface-card overflow-hidden rounded-xl"
       >
         {/* Legend Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle/40 px-4 py-2.5 text-xs text-ink-secondary">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs bg-slate-600 dark:bg-slate-400" />
-              Meetings ({nonManagedEvents.length})
+              <span className="h-2.5 w-2.5 rounded-xs bg-slate-500 dark:bg-slate-400" />
+              Meetings{" "}
+              <span className="font-mono tabular-nums text-ink-muted">
+                ({nonManagedEvents.length})
+              </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs bg-emerald-600 dark:bg-emerald-500" />
-              Locked Focus ({schedule?.blocks.length ?? 0})
+              <span className="h-2.5 w-2.5 rounded-xs bg-teal-600 dark:bg-teal-400" />
+              Locked Focus{" "}
+              <span className="font-mono tabular-nums text-ink-muted">
+                ({schedule?.blocks.length ?? 0})
+              </span>
             </span>
             {proposedBlocks.length > 0 && (
-              <span className="inline-flex items-center gap-1.5 text-teal-700 dark:text-teal-400">
+              <span className="inline-flex items-center gap-1.5 font-medium text-brand">
                 <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-teal-600 bg-teal-100 dark:border-teal-400 dark:bg-teal-950" />
                 Ghost Proposals ({proposedBlocks.length})
               </span>
             )}
           </div>
-          <span className="font-mono tabular-nums">
+          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
             {totalHours}h workday
           </span>
         </div>
 
         {loading && !schedule ? (
           <div className="space-y-3 p-6">
-            <div className="h-12 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
-            <div className="h-12 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
-            <div className="h-12 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
+            <div className="h-12 animate-pulse rounded-lg bg-subtle" />
+            <div className="h-12 animate-pulse rounded-lg bg-subtle" />
+            <div className="h-12 animate-pulse rounded-lg bg-subtle" />
           </div>
         ) : (
           <div className="relative overflow-x-auto">
@@ -974,14 +982,18 @@ export function SchedulePage() {
               style={{ height: `${gridHeightPx}px` }}
             >
               {/* Hour Gutter */}
-              <div className="w-16 shrink-0 border-r border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-950/40">
-                {hours.map((hour) => (
+              <div className="w-16 shrink-0 border-r border-line bg-subtle/50">
+                {hours.map((hour, idx) => (
                   <div
                     key={hour}
                     style={{ height: `${HOUR_ROW_HEIGHT}px` }}
-                    className="relative pr-2 text-right"
+                    className="relative pr-2.5 text-right"
                   >
-                    <span className="relative -top-2 font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                    <span
+                      className={`relative font-mono text-[11px] tabular-nums text-ink-muted ${
+                        idx === 0 ? "top-1" : "-top-2"
+                      }`}
+                    >
                       {formatHourLabel(hour)}
                     </span>
                   </div>
@@ -989,7 +1001,7 @@ export function SchedulePage() {
               </div>
 
               {/* Timeline Canvas */}
-              <div className="relative flex-1">
+              <div className="relative flex-1 bg-surface">
                 {/* Hour Gridlines */}
                 {hours.map((hour, idx) => (
                   <div
@@ -998,7 +1010,7 @@ export function SchedulePage() {
                       top: `${idx * HOUR_ROW_HEIGHT}px`,
                       height: `${HOUR_ROW_HEIGHT}px`,
                     }}
-                    className="pointer-events-none absolute inset-x-0 border-b border-zinc-100 dark:border-zinc-800/70"
+                    className="pointer-events-none absolute inset-x-0 border-b border-line/70"
                   />
                 ))}
 
@@ -1009,8 +1021,8 @@ export function SchedulePage() {
                     style={{ top: `${nowIndicatorTop}px` }}
                     className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
                   >
-                    <span className="h-2 w-2 -translate-x-1 rounded-full bg-rose-600" />
-                    <div className="h-px flex-1 bg-rose-600/80" />
+                    <span className="h-2 w-2 -translate-x-1 rounded-full bg-rose-500 ring-2 ring-rose-500/20" />
+                    <div className="h-px flex-1 bg-rose-500/80" />
                   </div>
                 )}
 
@@ -1025,7 +1037,7 @@ export function SchedulePage() {
                         top: `${pos.top + 2}px`,
                         height: `${Math.max(32, pos.height - 4)}px`,
                       }}
-                      className="absolute left-2 right-2 z-10 flex items-start justify-between gap-2 overflow-hidden rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-slate-900 sm:right-[51%] dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-100"
+                      className="absolute left-2.5 right-2.5 z-10 flex items-start justify-between gap-2 overflow-hidden rounded-lg border border-slate-300/90 bg-slate-100/95 px-3 py-1.5 text-slate-900 shadow-2xs sm:right-[51%] dark:border-slate-700/90 dark:bg-slate-800/85 dark:text-slate-100"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">
@@ -1041,7 +1053,7 @@ export function SchedulePage() {
                           type="button"
                           onClick={() => handleDeleteManualEvent(ev.id, ev.title)}
                           aria-label={`Delete meeting "${ev.title}"`}
-                          className="shrink-0 cursor-pointer rounded p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-rose-400"
+                          className="shrink-0 cursor-pointer rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-rose-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1050,7 +1062,7 @@ export function SchedulePage() {
                   );
                 })}
 
-                {/* Locked Focus Blocks (Solid Emerald/Indigo Cards) */}
+                {/* Locked Focus Blocks (Deep Teal / Shallow Indigo Cards) */}
                 {(schedule?.blocks ?? []).map((block) => {
                   const pos = computeVerticalPosition(block.startAt, block.endAt);
                   const isConflict = conflictSet.has(block.id);
@@ -1063,12 +1075,12 @@ export function SchedulePage() {
                         top: `${pos.top + 2}px`,
                         height: `${Math.max(36, pos.height - 4)}px`,
                       }}
-                      className={`absolute left-2 right-2 z-10 flex items-start justify-between gap-2 overflow-hidden rounded-lg border px-3 py-1.5 sm:left-[50%] ${
+                      className={`absolute left-2.5 right-2.5 z-10 flex items-start justify-between gap-2 overflow-hidden rounded-lg border px-3 py-1.5 shadow-2xs sm:left-[50%] ${
                         isConflict
-                          ? "border-amber-400 bg-amber-100/95 text-amber-950 ring-1 ring-amber-400 dark:border-amber-600 dark:bg-amber-950/80 dark:text-amber-100"
+                          ? "border-amber-400 bg-amber-100/95 text-amber-950 ring-1 ring-amber-400/70 dark:border-amber-600 dark:bg-amber-950/80 dark:text-amber-100"
                           : isDeep
-                            ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/75 dark:text-emerald-100"
-                            : "border-indigo-300 bg-indigo-50 text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/75 dark:text-indigo-100"
+                            ? "border-teal-300/90 bg-teal-50/90 text-teal-950 dark:border-teal-800 dark:bg-teal-950/70 dark:text-teal-100"
+                            : "border-indigo-300/90 bg-indigo-50/90 text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-100"
                       }`}
                     >
                       <div className="min-w-0">
@@ -1089,16 +1101,16 @@ export function SchedulePage() {
                           type="button"
                           onClick={() => navigate(`/focus?taskId=${block.taskId}`)}
                           aria-label={`Start focus for "${block.title}"`}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-white/80 px-2 text-[11px] font-medium text-zinc-800 transition-colors hover:bg-white dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-900"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface/90 px-2 text-[11px] font-medium text-ink transition-colors hover:bg-surface"
                         >
-                          <Timer className="h-3 w-3" aria-hidden="true" />
+                          <Timer className="h-3 w-3 text-brand" aria-hidden="true" />
                           <span>Start Focus</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteBlock(block.id, block.title)}
                           aria-label={`Delete focus block "${block.title}"`}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white/70 hover:text-rose-600 dark:text-zinc-300 dark:hover:bg-zinc-900/70 dark:hover:text-rose-400"
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface/80 hover:text-rose-600 dark:hover:text-rose-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1124,7 +1136,7 @@ export function SchedulePage() {
                         top: `${pos.top + 2}px`,
                         height: `${Math.max(38, pos.height - 4)}px`,
                       }}
-                      className="absolute left-2 right-2 z-15 flex items-start justify-between gap-2 overflow-hidden rounded-lg border-2 border-dashed border-teal-500/80 bg-teal-50/55 px-3 py-1.5 text-teal-950 backdrop-blur-[1px] sm:left-[50%] dark:border-teal-400/70 dark:bg-teal-950/45 dark:text-teal-100"
+                      className="absolute left-2.5 right-2.5 z-15 flex items-start justify-between gap-2 overflow-hidden rounded-lg border-2 border-dashed border-teal-500/80 bg-teal-50/60 px-3 py-1.5 text-teal-950 backdrop-blur-[1px] sm:left-[50%] dark:border-teal-400/70 dark:bg-teal-950/45 dark:text-teal-100"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">
@@ -1158,11 +1170,11 @@ export function SchedulePage() {
 
       {/* Unscheduled Overflow Summary (when ghost proposal has overflow tasks) */}
       {unscheduledTasks.length > 0 && (
-        <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
-          <h2 className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+        <section className="rounded-xl border border-amber-300/70 bg-amber-50/50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+          <h2 className="text-xs font-semibold text-amber-950 dark:text-amber-200">
             Unscheduled Tasks ({unscheduledTasks.length})
           </h2>
-          <ul className="mt-2 space-y-1 text-xs text-amber-800 dark:text-amber-300">
+          <ul className="mt-2 space-y-1.5 text-xs text-amber-900 dark:text-amber-300">
             {unscheduledTasks.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{t.title}</span>
@@ -1185,46 +1197,46 @@ export function SchedulePage() {
       >
         {rebalancePreview && (
           <div className="space-y-4" data-testid="rebalance-diff-modal">
-            <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
-              <span className="text-zinc-600 dark:text-zinc-400">
-                <strong className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
+            <div className="flex items-center justify-between rounded-lg border border-line bg-subtle px-3.5 py-2.5 text-xs">
+              <span className="text-ink-secondary">
+                <strong className="font-mono tabular-nums text-ink">
                   {rebalancePreview.movedCount}
                 </strong>{" "}
                 moved ·{" "}
-                <strong className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
+                <strong className="font-mono tabular-nums text-ink">
                   {rebalancePreview.unscheduledCount}
                 </strong>{" "}
                 unscheduled
               </span>
-              <span className="text-zinc-500">Past &amp; safe blocks stay locked</span>
+              <span className="text-ink-muted">Past &amp; safe blocks stay locked</span>
             </div>
 
-            <ul className="max-h-72 divide-y divide-zinc-200 overflow-y-auto rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface">
               {rebalancePreview.changes
                 .filter((c) => c.outcome !== "UNCHANGED")
                 .map((change) => (
                   <li key={change.blockId} className="space-y-1 px-3.5 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      <p className="truncate text-sm font-medium text-ink">
                         {change.title}
                       </p>
                       <span
                         className={`text-xs font-medium ${
                           change.outcome === "MOVED"
-                            ? "text-teal-700 dark:text-teal-400"
+                            ? "text-brand"
                             : "text-rose-600 dark:text-rose-400"
                         }`}
                       >
                         {change.outcome === "MOVED" ? "Shifted" : "Unscheduled"}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-ink-muted">
                       <span className="line-through">
                         {formatTimeRange(change.oldStartAt, change.oldEndAt, timezone)}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       {change.newStartAt && change.newEndAt ? (
-                        <span className="font-semibold text-teal-700 dark:text-teal-300">
+                        <span className="font-semibold text-brand">
                           {formatTimeRange(
                             change.newStartAt,
                             change.newEndAt,
@@ -1241,7 +1253,7 @@ export function SchedulePage() {
                 ))}
             </ul>
 
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
               <Button
                 variant="secondary"
                 onClick={() => setRebalancePreview(null)}
@@ -1249,6 +1261,7 @@ export function SchedulePage() {
                 Cancel
               </Button>
               <Button
+                variant="accent"
                 loading={committingRebalance}
                 onClick={handleCommitRebalance}
                 data-testid="commit-rebalance-btn"

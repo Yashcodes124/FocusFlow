@@ -123,27 +123,27 @@ const FALLBACK_RECIPES: AutomationRecipe[] = [
   },
 ];
 
-function RunStatusPill({ status }: { status: AutomationRun["status"] }) {
+function RunStatusIndicator({ status }: { status: AutomationRun["status"] }) {
   if (status === "SUCCESS") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900/70">
-        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-        SUCCESS
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Success
       </span>
     );
   }
   if (status === "FAILED") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-900/70">
-        <XCircle className="h-3 w-3" aria-hidden="true" />
-        FAILED
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+        <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Failed
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200/80 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-slate-700">
-      <Clock className="h-3 w-3" aria-hidden="true" />
-      SKIPPED
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+      <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      Skipped
     </span>
   );
 }
@@ -576,39 +576,30 @@ export function AutomationsPage() {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div className="space-y-1">
-          <h1
-            className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-3xl"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
             Automations
           </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-ink-secondary">
             Connect focus sessions, daily habits, and external tools with
             deterministic background rules.
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+        <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-ink-muted">
           <span>
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-              {activeCount}
-            </strong>{" "}
+            <strong className="font-semibold text-ink">{activeCount}</strong>{" "}
             active
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-              {rules.length}
-            </strong>{" "}
+            <strong className="font-semibold text-ink">{rules.length}</strong>{" "}
             total rules
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-              {runs.length}
-            </strong>{" "}
+            <strong className="font-semibold text-ink">{runs.length}</strong>{" "}
             recent runs
           </span>
         </div>
@@ -622,11 +613,11 @@ export function AutomationsPage() {
           <div>
             <h2
               id="recipes-heading"
-              className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
+              className="text-base font-semibold text-ink"
             >
               Quick-enable recipes
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Start from a proven workflow template and tailor it to your
               categories, tags, and habits.
             </p>
@@ -642,33 +633,33 @@ export function AutomationsPage() {
             return (
               <article
                 key={recipe.recipeKey}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+                className="surface-card flex flex-col justify-between gap-4 rounded-xl p-5 transition-colors hover:border-line-strong"
               >
                 <div className="flex items-start gap-3.5">
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${meta?.accentClasses ?? "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${meta?.accentClasses ?? "bg-subtle text-ink-secondary"}`}
                   >
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      <h3 className="text-sm font-semibold text-ink">
                         {meta?.title ?? recipe.name}
                       </h3>
                       {enabledCount > 0 && (
-                        <span className="shrink-0 font-mono text-xs tabular-nums text-emerald-700 dark:text-emerald-400">
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-brand">
                           {enabledCount} active
                         </span>
                       )}
                     </div>
-                    <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                    <p className="text-xs leading-relaxed text-ink-secondary">
                       {meta?.subtitle ?? recipe.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-3.5 dark:border-zinc-800/80">
-                  <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
+                  <span className="font-mono text-[11px] text-ink-muted">
                     Trigger: {recipe.triggerType}
                   </span>
                   <Button
@@ -677,7 +668,7 @@ export function AutomationsPage() {
                     size="sm"
                     onClick={() => openRecipeModal(recipe)}
                   >
-                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Zap className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     Configure &amp; Enable
                   </Button>
                 </div>
@@ -691,13 +682,10 @@ export function AutomationsPage() {
       <section aria-labelledby="rules-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2
-              id="rules-heading"
-              className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
-            >
+            <h2 id="rules-heading" className="text-base font-semibold text-ink">
               Active &amp; paused rules
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Pause rules anytime or run a safe test ping to verify your setup.
             </p>
           </div>
@@ -711,7 +699,7 @@ export function AutomationsPage() {
             description="Choose a recipe above to auto-check habits after focus blocks, dispatch presence webhooks, or guard against fatigue."
           />
         ) : (
-          <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="surface-card divide-y divide-line overflow-hidden rounded-xl">
             {rules.map((rule) => {
               const summary = formatRuleIfThenSummary(rule, {
                 categories,
@@ -726,9 +714,9 @@ export function AutomationsPage() {
               return (
                 <div
                   key={rule.id}
-                  className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-surface-hover/40 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
                     <button
                       type="button"
                       role="switch"
@@ -736,10 +724,10 @@ export function AutomationsPage() {
                       aria-label={`${rule.enabled ? "Pause" : "Enable"} ${rule.name}`}
                       disabled={isBusyToggle}
                       onClick={() => void handleToggleRule(rule)}
-                      className={`mt-0.5 relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:opacity-50 dark:focus-visible:ring-offset-zinc-900 ${
+                      className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:opacity-50 dark:focus-visible:ring-offset-slate-950 ${
                         rule.enabled
-                          ? "bg-teal-700 dark:bg-teal-600"
-                          : "bg-zinc-300 dark:bg-zinc-700"
+                          ? "bg-teal-700 dark:bg-teal-500"
+                          : "bg-slate-300 dark:bg-slate-700"
                       }`}
                     >
                       <span
@@ -754,24 +742,26 @@ export function AutomationsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3
                           className={`text-sm font-semibold ${
-                            rule.enabled
-                              ? "text-zinc-900 dark:text-zinc-100"
-                              : "text-zinc-500 dark:text-zinc-400"
+                            rule.enabled ? "text-ink" : "text-ink-muted"
                           }`}
                         >
                           {rule.name}
                         </h3>
-                        <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                        <span
+                          className={`font-mono text-[11px] ${
+                            rule.enabled ? "text-brand" : "text-ink-muted"
+                          }`}
+                        >
                           {rule.enabled ? "Active" : "Paused"}
                         </span>
                       </div>
 
-                      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                        <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="text-xs leading-relaxed text-ink-secondary">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-ink">
                           IF
                         </span>{" "}
                         {summary.ifText}{" "}
-                        <span className="font-semibold text-teal-700 dark:text-teal-400">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-brand">
                           THEN
                         </span>{" "}
                         {summary.thenText}
@@ -780,7 +770,7 @@ export function AutomationsPage() {
                       {testResult && (
                         <p
                           role="status"
-                          className={`text-xs font-medium tabular-nums ${
+                          className={`font-mono text-xs font-medium tabular-nums ${
                             testResult.ok
                               ? "text-emerald-700 dark:text-emerald-400"
                               : "text-rose-600 dark:text-rose-400"
@@ -815,7 +805,7 @@ export function AutomationsPage() {
                       loading={isBusyDelete}
                       onClick={() => void handleDeleteRule(rule)}
                       aria-label={`Delete ${rule.name}`}
-                      className="text-zinc-500 hover:bg-rose-50 hover:text-rose-700 dark:text-zinc-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                      className="text-ink-muted hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Delete
@@ -832,13 +822,10 @@ export function AutomationsPage() {
       <section aria-labelledby="runs-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2
-              id="runs-heading"
-              className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
-            >
+            <h2 id="runs-heading" className="text-base font-semibold text-ink">
               Recent automation runs
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-ink-secondary">
               Latest 30 executions and synthetic test pings across your rules.
             </p>
           </div>
@@ -862,10 +849,10 @@ export function AutomationsPage() {
             description="When a rule fires during your workday—or when you click Test on any rule—the execution summary will appear here."
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="surface-card overflow-x-auto rounded-xl">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                <tr className="border-b border-line bg-subtle/50 text-xs font-medium text-ink-muted">
                   <th scope="col" className="px-4 py-3">
                     Rule
                   </th>
@@ -880,23 +867,23 @@ export function AutomationsPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+              <tbody className="divide-y divide-line">
                 {runs.map((run) => (
                   <tr
                     key={run.id}
-                    className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30"
+                    className="transition-colors hover:bg-surface-hover/50"
                   >
-                    <td className="px-4 py-3 font-medium text-zinc-900 whitespace-nowrap dark:text-zinc-100">
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                       {run.ruleName}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <RunStatusPill status={run.status} />
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <RunStatusIndicator status={run.status} />
                     </td>
-                    <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300">
+                    <td className="px-4 py-3 text-xs text-ink-secondary">
                       {run.summary}
                     </td>
                     <td
-                      className="px-4 py-3 text-right font-mono text-xs tabular-nums text-zinc-500 whitespace-nowrap dark:text-zinc-400"
+                      className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-ink-muted"
                       title={new Date(run.executedAt).toLocaleString()}
                     >
                       {formatRelativeTimestamp(run.executedAt)}
@@ -1117,7 +1104,7 @@ export function AutomationsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
               <Button
                 type="button"
                 variant="secondary"
@@ -1126,7 +1113,7 @@ export function AutomationsPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" loading={savingRule}>
+              <Button type="submit" variant="accent" loading={savingRule}>
                 Save &amp; Enable
               </Button>
             </div>

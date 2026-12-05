@@ -2,10 +2,10 @@ import React from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { FOCUS_EASE, TACTILE_TAP } from "../motion/motionTokens";
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-type ButtonSize = "sm" | "md" | "lg";
+export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "danger";
+export type ButtonSize = "sm" | "md" | "lg";
 
-interface ButtonProps
+export interface ButtonProps
   extends Omit<HTMLMotionProps<"button">, "children"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -15,18 +15,20 @@ interface ButtonProps
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-zinc-900 text-white hover:bg-zinc-800 active:bg-zinc-950 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white border border-transparent",
+    "bg-zinc-900 text-white shadow-2xs hover:bg-zinc-800 active:bg-zinc-950 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white border border-transparent",
+  accent:
+    "bg-teal-700 text-white shadow-2xs hover:bg-teal-800 active:bg-teal-900 dark:bg-teal-500 dark:text-zinc-950 dark:hover:bg-teal-400 border border-transparent",
   secondary:
-    "bg-white text-zinc-800 border border-zinc-300 hover:bg-zinc-50 hover:border-zinc-400/80 dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
+    "bg-surface text-ink border border-line-strong shadow-2xs hover:bg-subtle hover:border-zinc-400/70 dark:hover:border-zinc-600",
   ghost:
-    "bg-transparent text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 border border-transparent",
+    "bg-transparent text-ink-secondary hover:bg-subtle hover:text-ink border border-transparent",
   danger:
-    "bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500 border border-transparent",
+    "bg-red-600 text-white shadow-2xs hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500 border border-transparent",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "min-h-[36px] px-3 py-1.5 text-xs",
-  md: "min-h-[40px] px-4 py-2 text-sm",
+  sm: "min-h-[34px] px-3 py-1.5 text-xs",
+  md: "min-h-[38px] px-4 py-2 text-sm",
   lg: "min-h-[44px] px-5 py-2.5 text-sm",
 };
 
@@ -48,7 +50,7 @@ export function Button({
       disabled={isDisabled}
       whileTap={isDisabled ? undefined : TACTILE_TAP}
       transition={{ duration: 0.14, ease: FOCUS_EASE }}
-      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
     >
       {loading && (

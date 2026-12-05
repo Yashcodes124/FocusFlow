@@ -2,7 +2,16 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Flame, ListChecks, Timer } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  Check,
+  Flame,
+  ListChecks,
+  Moon,
+  Sun,
+  Timer,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import {
   loginFormSchema,
@@ -14,8 +23,9 @@ import { extractApiErrorMessage } from "../lib/api";
 import { isFirebaseEnabled } from "../lib/firebase";
 import { getBrowserTimezone } from "../utils/dates";
 import { Button } from "../components/ui/Button";
-import { InputField } from "../components/ui/FormFields";
+import { InputField, PasswordField } from "../components/ui/FormFields";
 import { ErrorBanner } from "../components/ui/States";
+import { BrandMark } from "../components/ui/BrandMark";
 import { useToast } from "../context/toastContextValue";
 
 function AuthShell({
@@ -27,103 +37,167 @@ function AuthShell({
   subtitle: string;
   children: React.ReactNode;
 }) {
+  const { theme, toggleTheme } = useAuth();
+
   return (
-    <div className="grid min-h-screen bg-zinc-50 dark:bg-zinc-950 lg:grid-cols-12">
-      <div className="hidden flex-col justify-between border-r border-zinc-200 bg-white p-12 dark:border-zinc-800 dark:bg-zinc-900 lg:col-span-5 lg:flex">
-        <div>
-          <span
-            className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            FocusFlow
+    <div className="grid min-h-screen bg-canvas text-ink lg:grid-cols-12">
+      {/* Left Architectural Brand Showcase */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-zinc-800/80 bg-[#0D1117] p-11 text-zinc-100 lg:col-span-5 lg:flex xl:p-14">
+        {/* Subtle precision hairline grid texture */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
+            backgroundSize: "40px 40px",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-teal-500/12 blur-3xl"
+        />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="inline-flex items-center gap-2.5">
+            <span
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500/15 text-teal-300 ring-1 ring-inset ring-teal-400/30"
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                <rect x="3.5" y="4.5" width="17" height="3.2" rx="1.6" fill="currentColor" />
+                <rect x="3.5" y="10.4" width="12.2" height="3.2" rx="1.6" fill="#14B8A6" />
+                <rect x="3.5" y="16.3" width="7.4" height="3.2" rx="1.6" fill="currentColor" fillOpacity="0.5" />
+                <circle cx="18.2" cy="17.9" r="2.2" fill="#14B8A6" />
+              </svg>
+            </span>
+            <span className="font-display text-base font-semibold tracking-tight text-white">
+              FocusFlow
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-zinc-400">
+            Workspace
           </span>
         </div>
 
-        <div className="max-w-md space-y-8">
-          <div className="space-y-3">
-            <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+        <div className="relative z-10 my-auto max-w-md space-y-8 py-10">
+          <div className="space-y-3.5">
+            <h1 className="font-display text-3xl font-semibold leading-[1.18] tracking-[-0.025em] text-white xl:text-[34px]">
               Decide what matters today, then finish it without noise.
             </h1>
-            <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-              FocusFlow connects your task backlog, daily habits, notes, and
-              timed deep-work sessions into one structured workspace.
+            <p className="text-sm leading-6 text-zinc-400">
+              One calm system connecting realistic daily capacity, time-blocked
+              execution, habit cadence, and distraction-free deep work.
             </p>
           </div>
 
-          <ul className="space-y-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
-            <li className="flex items-start gap-3">
-              <ListChecks
-                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                  Prioritized daily execution
-                </p>
-                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                  Organize tasks by due date, priority, categories, and tags.
-                </p>
+          {/* Authentic Product Architecture Snapshot */}
+          <div
+            aria-hidden="true"
+            className="rounded-xl border border-zinc-800/90 bg-[#131922]/95 p-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
+              <div className="flex items-center gap-2 text-xs font-medium text-zinc-200">
+                <Timer className="h-3.5 w-3.5 text-teal-400" />
+                <span>Deep Focus · Q4 Architecture Spec</span>
               </div>
+              <span className="font-mono text-xs font-semibold tabular-nums text-teal-300">
+                24:18
+              </span>
+            </div>
+
+            <div className="mt-3.5 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                <span>Daily calibrated capacity</span>
+                <span className="font-mono tabular-nums text-zinc-200">
+                  4h 20m / 6h 00m
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-full w-[72%] rounded-full bg-teal-400" />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-2">
+                <div className="rounded-lg border border-zinc-800/80 bg-[#0E131B] px-2.5 py-2">
+                  <p className="text-[10px] text-zinc-500">Tasks today</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-zinc-100">
+                    4 / 5
+                  </p>
+                </div>
+                <div className="rounded-lg border border-zinc-800/80 bg-[#0E131B] px-2.5 py-2">
+                  <p className="text-[10px] text-zinc-500">Focus blocks</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-zinc-100">
+                    3 done
+                  </p>
+                </div>
+                <div className="rounded-lg border border-zinc-800/80 bg-[#0E131B] px-2.5 py-2">
+                  <p className="text-[10px] text-zinc-500">Habit streak</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-teal-300">
+                    14d
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-1 gap-3.5 pt-1 text-xs text-zinc-300">
+            <li className="flex items-center gap-2.5">
+              <ListChecks className="h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
+              <span>Prioritized backlog with personal velocity calibration</span>
             </li>
-            <li className="flex items-start gap-3">
-              <Timer
-                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                  Protected focus sessions
-                </p>
-                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                  Link Pomodoro blocks directly to tasks and track real minutes.
-                </p>
-              </div>
+            <li className="flex items-center gap-2.5">
+              <CalendarClock className="h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
+              <span>Energy-aware time-blocking synced with Google Calendar</span>
             </li>
-            <li className="flex items-start gap-3">
-              <Flame
-                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                  Honest habit streaks
-                </p>
-                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                  Daily check-ins with timezone-accurate streak history.
-                </p>
-              </div>
+            <li className="flex items-center gap-2.5">
+              <Flame className="h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
+              <span>Timezone-accurate habit cadence and server-synced focus timer</span>
             </li>
           </ul>
         </div>
 
-        <p className="text-xs text-zinc-400 dark:text-zinc-500">
-          Calm daily planning · Keyboard accessible
+        <p className="relative z-10 text-xs text-zinc-500">
+          Keyboard-first productivity · Built for sustained daily execution
         </p>
-      </div>
+      </aside>
 
-      <div className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7">
-        <div className="w-full max-w-md space-y-6">
+      {/* Right Form Surface */}
+      <div className="relative flex flex-col justify-between px-4 py-6 sm:px-8 lg:col-span-7 lg:py-10">
+        <div className="flex items-center justify-between">
           <div className="lg:hidden">
-            <span
-              className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              FocusFlow
-            </span>
+            <BrandMark size="sm" />
           </div>
+          <div className="ml-auto">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary shadow-2xs transition-colors hover:bg-subtle hover:text-ink"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
 
-          <div className="rounded-xl border border-zinc-200 bg-white p-6 sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="mb-6">
-              <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+        <div className="mx-auto my-auto w-full max-w-[430px] py-8">
+          <div className="surface-elevated rounded-2xl p-6 sm:p-8">
+            <div className="mb-6 space-y-1.5">
+              <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
                 {title}
               </h2>
-              <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
-                {subtitle}
-              </p>
+              <p className="text-sm leading-relaxed text-ink-muted">{subtitle}</p>
             </div>
             {children}
           </div>
         </div>
+
+        <p className="text-center text-xs text-ink-muted lg:text-right">
+          FocusFlow · Private workspace
+        </p>
       </div>
     </div>
   );
@@ -179,8 +253,8 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      title="Sign in to FocusFlow"
-      subtitle="Enter your credentials to continue where you left off."
+      title="Welcome back"
+      subtitle="Sign in to pick up your tasks, schedule, and focus sessions."
     >
       <div className="space-y-5">
         {serverError && <ErrorBanner message={serverError} />}
@@ -195,9 +269,8 @@ export function LoginPage() {
             {...register("email")}
           />
 
-          <InputField
+          <PasswordField
             label="Password"
-            type="password"
             autoComplete="current-password"
             placeholder="Enter your password"
             error={errors.password?.message}
@@ -208,9 +281,10 @@ export function LoginPage() {
             type="submit"
             size="lg"
             loading={isSubmitting}
-            className="w-full"
+            className="mt-1 w-full"
           >
-            Sign in
+            <span>Sign in</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </form>
 
@@ -218,10 +292,10 @@ export function LoginPage() {
           <>
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+                <div className="w-full border-t border-line" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-2.5 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
+                <span className="bg-elevated px-2.5 text-ink-muted">
                   or continue with
                 </span>
               </div>
@@ -239,11 +313,11 @@ export function LoginPage() {
           </>
         )}
 
-        <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="border-t border-line pt-4 text-center text-sm text-ink-secondary">
           New to FocusFlow?{" "}
           <Link
             to="/register"
-            className="font-medium text-teal-700 hover:underline dark:text-teal-400"
+            className="font-medium text-brand hover:underline"
           >
             Create an account
           </Link>
@@ -306,8 +380,8 @@ export function RegisterPage() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Set up your personal workspace in under a minute."
+      title="Create your workspace"
+      subtitle="Start organizing tasks, daily capacity, and deep work in under a minute."
     >
       <div className="space-y-5">
         {serverError && <ErrorBanner message={serverError} />}
@@ -331,9 +405,8 @@ export function RegisterPage() {
             {...register("email")}
           />
 
-          <InputField
+          <PasswordField
             label="Password"
-            type="password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
             helperText="Use 8 or more characters."
@@ -341,9 +414,8 @@ export function RegisterPage() {
             {...register("password")}
           />
 
-          <InputField
+          <PasswordField
             label="Confirm password"
-            type="password"
             autoComplete="new-password"
             placeholder="Re-enter your password"
             error={errors.confirmPassword?.message}
@@ -354,10 +426,10 @@ export function RegisterPage() {
             type="submit"
             size="lg"
             loading={isSubmitting}
-            className="w-full"
+            className="mt-1 w-full"
           >
             <Check className="h-4 w-4" aria-hidden="true" />
-            Create account
+            <span>Create account</span>
           </Button>
         </form>
 
@@ -365,10 +437,10 @@ export function RegisterPage() {
           <>
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+                <div className="w-full border-t border-line" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-2.5 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
+                <span className="bg-elevated px-2.5 text-ink-muted">
                   or continue with
                 </span>
               </div>
@@ -386,12 +458,9 @@ export function RegisterPage() {
           </>
         )}
 
-        <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="border-t border-line pt-4 text-center text-sm text-ink-secondary">
           Already have an account?{" "}
-          <Link
-            to="/login"
-            className="font-medium text-teal-700 hover:underline dark:text-teal-400"
-          >
+          <Link to="/login" className="font-medium text-brand hover:underline">
             Sign in
           </Link>
         </p>

@@ -1,10 +1,64 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+:root {
+  --bg-canvas: #f7f8fa;
+  --bg-sidebar: #f2f4f7;
+  --surface-primary: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f1f3f6;
+  --surface-hover: #ebeff4;
+  --border-subtle: #e4e7ec;
+  --border-strong: #cfd6e0;
+  --text-primary: #101828;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --accent: #0d736c;
+  --accent-hover: #0a5b55;
+  --accent-soft: rgba(13, 115, 108, 0.08);
+  --accent-border: rgba(13, 115, 108, 0.24);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 1px rgba(16, 24, 40, 0.02);
+  --shadow-elevated: 0 14px 34px -8px rgba(16, 24, 40, 0.12), 0 4px 10px -4px rgba(16, 24, 40, 0.05);
+}
+
+.dark {
+  --bg-canvas: #0b0e12;
+  --bg-sidebar: #0e1217;
+  --surface-primary: #131820;
+  --surface-elevated: #181e28;
+  --surface-subtle: #1a212c;
+  --surface-hover: #202936;
+  --border-subtle: #232b37;
+  --border-strong: #323c4c;
+  --text-primary: #f2f5f9;
+  --text-secondary: #9ba6b8;
+  --text-muted: #6e7b8e;
+  --accent: #14b8a6;
+  --accent-hover: #2dd4bf;
+  --accent-soft: rgba(20, 184, 166, 0.13);
+  --accent-border: rgba(20, 184, 166, 0.3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-elevated: 0 20px 44px -10px rgba(0, 0, 0, 0.55), 0 4px 14px -4px rgba(0, 0, 0, 0.35);
+}
+
+@theme inline {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-sidebar: var(--bg-sidebar);
+  --color-surface: var(--surface-primary);
+  --color-elevated: var(--surface-elevated);
+  --color-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-brand: var(--accent);
+  --color-brand-hover: var(--accent-hover);
 }
 
 @layer base {
@@ -12,11 +66,17 @@
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     scroll-behavior: smooth;
-    accent-color: #0f766e;
+    accent-color: var(--accent);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   html.dark {
-    accent-color: #14b8a6;
+    color-scheme: dark;
+  }
+
+  html:not(.dark) {
+    color-scheme: light;
   }
 
   h1,
@@ -32,12 +92,51 @@
   input,
   select,
   textarea {
-    outline-color: #0f766e;
+    outline-color: var(--accent);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Subtle custom scrollbars for panels & timelines */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(102, 112, 133, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(102, 112, 133, 0.45);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(155, 166, 184, 0.22);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(155, 166, 184, 0.38);
 }
 
 @media (prefers-reduced-motion: reduce) {

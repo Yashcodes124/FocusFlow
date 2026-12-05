@@ -6,7 +6,7 @@ FocusFlow is a full-stack TypeScript productivity workspace organized as an npm 
 
 | Layer | Technologies | Key Files |
 | --- | --- | --- |
-| Frontend | React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`), React Hook Form, Zod 4, Axios, Lucide icons, Web Speech API (`SpeechRecognition`) | `client/src/App.tsx`, `client/vite.config.ts`, `client/src/lib/api.ts`, `client/src/features/assistant/components/AssistantWidget.tsx` |
+| Frontend | React 19, TypeScript, Vite 8, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`), Framer Motion, React Hook Form, Zod 4, Axios, Lucide icons, Web Speech API (`SpeechRecognition`) | `client/src/App.tsx`, `client/src/index.css`, `client/vite.config.ts`, `client/src/lib/api.ts`, `client/src/features/assistant/components/AssistantWidget.tsx` |
 | Backend API | Node.js (ESM), Express 5, TypeScript, Zod 4, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, `cors`, Server-Sent Events (SSE), `pg-boss`, `@google/genai`, `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`, `@modelcontextprotocol/sdk`, `qrcode` | `server/src/app.ts`, `server/src/server.ts`, `server/src/events/sseHub.ts`, `server/src/workers/queue.ts`, `server/src/services/assistant.service.ts`, `server/src/services/assistantTools.ts`, `server/src/mcp/focusflowMcp.ts`, `server/src/services/storage/objectStorage.ts` |
 | Optional OAuth | Firebase Auth client SDK (`firebase/auth`) + `firebase-admin` server ID token verification (dynamically enabled only when configured) | `client/src/lib/firebase.ts`, `server/src/lib/firebase-admin.ts` |
 | Database | PostgreSQL via `pg.Pool` (with TCP keepalive, idle timeout recycling, and transient disconnect handling) and Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`) | `src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts` |
@@ -39,13 +39,14 @@ flowchart LR
 ```text
 .
 ├── client/                     # React 19 + Vite SPA workspace
-│   ├── index.html              # HTML entry point & fonts
+│   ├── index.html              # HTML entry point & typography (Plus Jakarta Sans, DM Sans, JetBrains Mono)
 │   ├── vite.config.ts          # Vite + Tailwind v4 + /api dev proxy
 │   └── src/
-│       ├── App.tsx             # Route table & ProtectedWorkspace wrapper
-│       ├── context/            # AuthContext (session restore, theme sync, logout)
+│       ├── index.css           # Semantic light/dark design tokens (@theme inline) & surface elevation utilities
+│       ├── App.tsx             # Route table, MotionConfig (reducedMotion="user") & ProtectedWorkspace wrapper
+│       ├── context/            # AuthContext (session restore, theme sync, logout) & ToastContext
 │       ├── lib/                # Axios client + interceptors, fetch SSE client (sseClient.ts), optional Firebase init
-│       ├── components/         # AppLayout shell, ProtectedRoute, TaskFormModal, ShortcutsHelpModal, UI primitives
+│       ├── components/         # AppLayout shell, ProtectedRoute, TaskFormModal, ShortcutsHelpModal, analytics/ (ConsistencyGraph, EnergyProfileCard), motion/ (PageTransition, tokens), ui/ (BrandMark, Button, FormFields/PasswordField, Modal, States, ToastViewport)
 │       ├── features/           # Domain types, Zod form schemas, focused UI components, and API service clients
 │       │   ├── assistant/      # AssistantWidget.tsx (slide-over voice/text drawer) & assistantService.ts
 │       │   ├── auth/
@@ -180,3 +181,13 @@ sequenceDiagram
 - **Dynamic Tool Registry & Execution Loop (`server/src/services/assistant.service.ts`, `server/src/services/assistantTools.ts`, `server/src/validators/assistant.validator.ts`)**: `POST /api/ai/assistant` uses the `@google/genai` SDK pinned strictly to `gemini-3.8-flash`. `getAssistantFunctionDeclarations()` dynamically generates JSON `FunctionDeclaration` schemas for 22 existing CRUD/workflow operations across tasks, habits, notes, categories, tags, focus sessions, dashboard overview, and daily capacity. Whenever the model returns a `functionCall`, the backend validates arguments through the existing Zod validators, executes the existing ownership-scoped service function with the authenticated `userId`, returns the structured database result as a `functionResponse` (up to 5 tool rounds while preserving model turn context), and sends back a concise confirmation plus `actions` and `mutatedEntities`.
 - **Immediate Workspace Refresh (`client/src/components/layout/AppLayout.tsx`)**: On any mutation returned in `mutatedEntities`, `AssistantWidget` dispatches existing workspace events (`notifyTasksChanged()`, `notifyCategoriesChanged()`) for event-driven views (`/dashboard`, `/tasks`) and notifies `AppLayout` to refresh non-event-driven pages (`/habits`, `/notes`, `/schedule`, `/automations`, `/settings`) via a scoped route-content refresh key while keeping the assistant drawer open.
 
+### 11. Frontend Design System & UI Architecture
+- **Semantic Token & Dual-Theme System (`client/src/index.css`)**: All surfaces, borders, text tiers, and brand accents are defined as CSS custom properties exposed to Tailwind CSS v4 via `@theme inline` (`canvas`, `sidebar`, `surface`, `elevated`, `subtle`, `surface-hover`, `line`, `line-strong`, `ink`, `ink-secondary`, `ink-muted`, `brand`, `brand-hover`) paired with `.surface-card` and `.surface-elevated` elevation classes. Light mode layers cool alabaster (`#F7F8FA`), tinted sidebar (`#F2F4F7`), crisp white surfaces (`#FFFFFF`), and hairline borders (`#E4E7EC`); Dark mode layers carbon-slate tones (`#0B0E12`, `#0E1217`, `#131820`, `#181E28`) with `#232B37` hairlines. Deep Pine Teal (`#0D736C` light / `#14B8A6` dark) serves as the restrained accent for active navigation, primary focus/planning CTAs (`Button` `accent` variant), and live telemetry.
+- **Typography & Tabular Metrics (`client/index.html`, `client/src/index.css`)**: Pairs **Plus Jakarta Sans** (display headings), **DM Sans** (UI body copy), and **JetBrains Mono** (`tabular-nums` clocks, capacity gauges, timeline gutters, and keyboard shortcut caps).
+- **Shared Primitives & Accessibility (`client/src/components/ui/`, `client/src/components/motion/`)**: Includes the geometric `BrandMark`, `Button` (`primary`, `accent`, `secondary`, `ghost`, `danger`), `FormFields` (with accessible `PasswordField` visibility toggle), `Modal`, unified `EmptyState`/`ErrorState`/skeleton states, top-right `ToastViewport` (anchored below the 56px header so notifications never overlap the bottom-right Assistant launcher), and `MotionConfig reducedMotion="user"` with lightweight `PageTransition` route animations.
+- **Workspace Shell & Redesigned Screen Patterns**:
+  - **Application Shell (`AppLayout.tsx`)**: Collapsible desktop sidebar (`256px` expanded / `70px` collapsed) with grouped *Workspace* and *Systems* navigation, a sticky 56px desktop contextual top bar (page breadcrumb, date, `Ctrl K` search trigger, `+ New task`), responsive mobile header/drawer, and keyboard shortcut footer.
+  - **Authentication (`AuthPages.tsx`)**: Asymmetric 12-column editorial split featuring a dark telemetry preview panel, inline theme toggle, and `PasswordField` visibility controls.
+  - **Dashboard & Analytics (`DashboardPage.tsx`, `DailyCapacityBar.tsx`, `ConsistencyGraph.tsx`, `EnergyProfileCard.tsx`)**: Hairline-divided 4-KPI metric strip, calendar-aware capacity bar, and 12-column quick capture + Today's tasks + Daily habits workspace positioned above the fold, followed by productivity consistency and cognitive energy visualizations.
+  - **Focus & Mobile Companion (`FocusPage.tsx`, `CompanionPage.tsx`)**: Precision SVG radial progress chronometers (260px desktop dial with 12-tick bezel; 220px dark-mode companion dial) paired with clean segmented mode controls and zero-pill live sync indicators.
+  - **Schedule, Tasks, Habits, Notes, Automations & Settings**: Unclipped hourly timeline grid with sticky `ghost-approval-bar` (`SchedulePage.tsx`), clean hairline-separated task/habit lists (`TasksPage.tsx`, `HabitsPage.tsx`), two-pane writing studio with word/action-line counts (`NotesPage.tsx`), icon+text automation status indicators and recipe cards (`AutomationsPage.tsx`), and a sticky desktop section-navigation rail + mobile horizontal jump bar (`SettingsPage.tsx` & `IntegrationsPanel.tsx`).

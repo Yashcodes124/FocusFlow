@@ -146,16 +146,16 @@ export function EnergyProfileCard({
     return (
       <section
         aria-label="Cognitive capacity and energy curve"
-        className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+        className="surface-card rounded-xl p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
-            <div className="h-4 w-56 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-            <div className="h-3 w-72 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
+            <div className="h-4 w-56 animate-pulse rounded bg-subtle" />
+            <div className="h-3 w-72 animate-pulse rounded bg-subtle/70" />
           </div>
-          <div className="h-10 w-20 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-10 w-20 animate-pulse rounded bg-subtle" />
         </div>
-        <div className="mt-6 h-28 w-full animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/70" />
+        <div className="mt-6 h-28 w-full animate-pulse rounded-lg bg-subtle/70" />
       </section>
     );
   }
@@ -175,14 +175,14 @@ export function EnergyProfileCard({
     <section
       aria-labelledby="energy-engine-heading"
       data-testid="energy-profile-card"
-      className="rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      className="surface-card rounded-xl p-5 sm:p-6"
     >
       {/* Top Header & Capacity Score */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Activity
-              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+              className="h-4 w-4 shrink-0 text-brand"
               aria-hidden="true"
             />
             <h2
