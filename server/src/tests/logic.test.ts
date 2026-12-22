@@ -10,6 +10,7 @@ import {
   buildPoolConfig,
   isTransientPgConnectionError,
 } from "../../../src/db/index.js";
+import { buildBossOptions } from "../workers/queue.js";
 
 test("calculateHabitStreaks computes consecutive days ending today", () => {
   const result = calculateHabitStreaks(
@@ -125,4 +126,49 @@ test("buildPoolConfig configures TCP keepalive and idle timeout for resilient Po
   assert.equal(config.idleTimeoutMillis, 20_000);
   assert.equal(config.connectionTimeoutMillis, 15_000);
   assert.equal(config.allowExitOnIdle, true);
+});
+
+test("buildBossOptions prefers Cloud SQL discrete variables over DATABASE_URL and falls back cleanly", () => {
+  const keys = [
+    "SQL_HOST",
+    "SQL_DB_NAME",
+    "SQL_USER",
+    "SQL_PASSWORD",
+    "SQL_ADMIN_USER",
+    "SQL_ADMIN_PASSWORD",
+    "DATABASE_URL",
+    "DIRECT_URL",
+  ] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+
+  try {
+    process.env.SQL_HOST = "/cloudsql/test-instance";
+    process.env.SQL_DB_NAME = "focusflow";
+    process.env.SQL_USER = "app_user";
+    process.env.SQL_PASSWORD = "pw";
+    delete process.env.SQL_ADMIN_USER;
+    delete process.env.SQL_ADMIN_PASSWORD;
+    process.env.DATABASE_URL = "postgresql://user:pass@unreachable.example.com:5432/postgres";
+    delete process.env.DIRECT_URL;
+
+    const cloudSqlOpts = buildBossOptions();
+    assert.ok(cloudSqlOpts);
+    assert.equal(cloudSqlOpts.host, "/cloudsql/test-instance");
+    assert.equal(cloudSqlOpts.database, "focusflow");
+    assert.equal(cloudSqlOpts.user, "app_user");
+    assert.equal(cloudSqlOpts.connectionString, undefined);
+
+    delete process.env.SQL_HOST;
+    const urlOpts = buildBossOptions();
+    assert.ok(urlOpts);
+    assert.equal(
+      urlOpts.connectionString,
+      "postgresql://user:pass@unreachable.example.com:5432/postgres",
+    );
+  } finally {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  }
 });

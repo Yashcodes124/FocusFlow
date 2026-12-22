@@ -48,22 +48,8 @@ function shouldUseSsl(connectionString: string): boolean {
   return !isLocal;
 }
 
-function buildBossOptions(): ConstructorOptions | null {
-  const databaseUrl =
-    process.env.DATABASE_URL?.trim() || process.env.DIRECT_URL?.trim();
-
-  if (databaseUrl) {
-    return {
-      connectionString: databaseUrl,
-      ssl: shouldUseSsl(databaseUrl)
-        ? { rejectUnauthorized: false }
-        : undefined,
-      max: 5,
-      connectionTimeoutMillis: 15_000,
-      notifyKeepAliveInitialDelayMs: 10_000,
-    };
-  }
-
+export function buildBossOptions(): ConstructorOptions | null {
+  // 1. Prefer Cloud SQL discrete variables (matching src/db/index.ts and src/db/drizzle.config.ts)
   const sqlUser = process.env.SQL_ADMIN_USER || process.env.SQL_USER;
   const sqlPassword =
     process.env.SQL_ADMIN_PASSWORD || process.env.SQL_PASSWORD;
@@ -75,6 +61,22 @@ function buildBossOptions(): ConstructorOptions | null {
       user: sqlUser,
       password: sqlPassword,
       database: process.env.SQL_DB_NAME,
+      max: 5,
+      connectionTimeoutMillis: 15_000,
+      notifyKeepAliveInitialDelayMs: 10_000,
+    };
+  }
+
+  // 2. Fallback to standard PostgreSQL / Supabase connection URL
+  const databaseUrl =
+    process.env.DATABASE_URL?.trim() || process.env.DIRECT_URL?.trim();
+
+  if (databaseUrl) {
+    return {
+      connectionString: databaseUrl,
+      ssl: shouldUseSsl(databaseUrl)
+        ? { rejectUnauthorized: false }
+        : undefined,
       max: 5,
       connectionTimeoutMillis: 15_000,
       notifyKeepAliveInitialDelayMs: 10_000,

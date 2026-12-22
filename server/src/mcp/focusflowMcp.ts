@@ -66,7 +66,7 @@ function sanitizeHttpUrl(raw: string | undefined): string | null {
 }
 
 /**
- * Factory creating a stateless, user-scoped FocusFlow MCP server exposing 6
+ * Factory creating a stateless, user-scoped FocusFlow MCP server exposing 7
  * tools directly backed by FocusFlow's real Phase 1–4 domain services.
  */
 export function createFocusFlowMcpServer(

@@ -59,8 +59,8 @@ This guide covers installing dependencies, configuring PostgreSQL (local or Supa
      # Terminal 1 — Express API on port 3000
      npm run dev --workspace=server
 
-     # Terminal 2 — Vite dev server (proxies /api -> http://localhost:3000)
-     npm run dev --workspace=client -- --port 5173
+     # Terminal 2 — Vite dev server on port 5173 (proxies /api -> http://localhost:3000)
+     npm run dev --workspace=client
      ```
 
 Open `http://localhost:3000` (or `http://localhost:5173` when running Vite separately), register an account, and configure your timezone, theme, Pomodoro defaults, categories, and tags on `/settings`.
@@ -79,6 +79,9 @@ All runtime variables are read via `dotenv` in `server/src/app.ts`, `server/src/
 | `NODE_ENV` | No | — | Controls production `JWT_SECRET` enforcement and request logging | `development`, `production`, or `test` |
 | `JWT_SECRET` | Yes in prod | Derived dev fallback | Secret key (`>= 16` chars in production) used to sign 7-day JWTs | Generate with `openssl rand -hex 32` |
 | `CORS_ORIGIN` | No | `localhost:3000`, `localhost:5173`, `127.0.0.1:3000`, `127.0.0.1:5173` | Comma-separated additional allowed browser origins | Your deployed frontend origin(s) |
+| `APP_BASE_URL` | No | `http://localhost:3000` | Base URL embedded in email reminder links, morning briefings, and calendar feed metadata | Your public app URL |
+| `FRONTEND_URL` | No | Request origin / `http://localhost:3000` | Base URL embedded in Mobile Focus Companion QR links (`/companion/:token`) | Your public frontend URL |
+| `DISABLE_JOB_QUEUE` | No | `false` | Set `true` to skip starting `pg-boss` worker queues and cron schedulers | Useful for CI or read-only checks |
 | `VITE_API_URL` | No | `/api` | Base URL for Axios in `client/src/lib/api.ts` | Keep `/api` when served from Express, or set API origin if hosted separately |
 
 ### Database Variables — Option A: Standard PostgreSQL / Supabase URL
@@ -116,13 +119,26 @@ Leave all blank to run with email/password authentication only. Alternatively, p
 | `VITE_FIREBASE_AUTH_DOMAIN` | Client | Firebase Auth domain (defaults to `<projectId>.firebaseapp.com`) | Firebase Console → Web App Config |
 | `VITE_FIREBASE_PROJECT_ID` | Client | Firebase Project ID (enables "Continue with Google" UI button) | Firebase Console → Web App Config |
 
-### Optional AI Features (Gemini API) Variable
+### Optional AI Features (Gemini API) Variables
 
-Required for `POST /api/ai/decompose-task` and the Voice & Text AI Assistant (`POST /api/ai/assistant`, pinned to `gemini-3.8-flash`). Kept strictly server-side in `server/src/lib/gemini.ts` and never exposed to the client bundle. Voice commands in the assistant drawer use the browser's native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) and automatically fall back to text input when unavailable.
+Required for `POST /api/ai/decompose-task`, `POST /api/ai/breakdown`, the Voice & Text AI Assistant (`POST /api/ai/assistant`, pinned to `gemini-3.8-flash`), and AI-authored text in `POST /api/analytics/daily-briefing` (`gemini-3.5-flash-lite`, with deterministic fallback when unset or unreachable). Kept strictly server-side in `server/src/lib/gemini.ts` and never exposed to the client bundle. Voice commands in the assistant drawer use the browser's native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) and automatically fall back to text input when unavailable.
 
-| Variable | Side | Purpose | Where to Get |
+| Variable | Side | Default | Purpose | Where to Get |
+| --- | --- | --- | --- | --- |
+| `GEMINI_API_KEY` | Server | — | Authenticates server-side `@google/genai` calls across decomposition, universal breakdown, AI assistant, and daily briefings | Google AI Studio API Keys (or **Settings → Secrets** when running in AI Studio) |
+| `GEMINI_MODEL` | Server | `gemini-4-hydrogen` | Optional model override for `POST /api/ai/decompose-task` and `POST /api/ai/breakdown` only (does not override `assistant` or `daily-briefing`) | Any compatible Gemini model ID |
+
+### Optional Email Reminders & Morning Briefing (SMTP)
+
+Used by `server/src/services/emailReminderService.ts` (`nodemailer` + `node-cron` + `pg-boss`). Leave all blank to log reminders safely to the server console in local development.
+
+| Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `GEMINI_API_KEY` | Server | Authenticates server-side `@google/genai` calls for AI task decomposition, Pomodoro effort estimation, and the Voice & Text AI Workspace Assistant (`gemini-3.8-flash`) | Google AI Studio API Keys (or **Settings → Secrets** when running in AI Studio) |
+| `SMTP_HOST` | For live email | — | SMTP server hostname (e.g., `smtp.gmail.com`) |
+| `SMTP_PORT` | No | `587` | SMTP port (`465` uses TLS automatically) |
+| `SMTP_USER` | For live email | — | SMTP username / email address |
+| `SMTP_PASS` | For live email | — | SMTP password or app password |
+| `SMTP_FROM` | No | Falls back to `SMTP_USER` | Sender `From` header |
 
 ### Optional Object Storage (Cloudflare R2 / AWS S3 or Local Disk Fallback)
 
@@ -148,7 +164,8 @@ Used by `server/src/integrations/googleCalendar/googleCalendarService.ts` for `/
 | `GOOGLE_CALENDAR_CLIENT_SECRET` | For Google Sync | — | Google Cloud OAuth 2.0 Web Client Secret |
 | `GOOGLE_CALENDAR_REDIRECT_URI` | For Google Sync | — | Authorized redirect URI (e.g., `http://localhost:3000/api/calendar/google/callback`) |
 | `CALENDAR_TOKEN_SECRET` | Optional | Falls back to `JWT_SECRET` | Secret key used with `scryptSync` + AES-256-GCM to encrypt Google OAuth tokens at rest |
-| `APP_PUBLIC_URL` | Optional | `http://localhost:3000` | Base URL used when redirecting back to `/schedule` after OAuth callback |
+
+*(Note: After OAuth callback, `server/src/routes/schedule.routes.ts` redirects relative to the app origin: `/schedule?calendar=connected` or `/schedule?calendar=error`.)*
 
 ## Available Scripts
 
@@ -160,7 +177,7 @@ Used by `server/src/integrations/googleCalendar/googleCalendarService.ts` for `/
 | `npm run build` | `npm run build --workspace=client && npm run build --workspace=server` | Type-checks and builds both `client/dist` and `server/dist` (cleaning stale server build files first) |
 | `npm start` | `npm run start --workspace=server` | Runs the compiled production server (`node dist/server/src/server.js`) |
 | `npm run lint` | `npm run lint --workspace=client` | Runs ESLint across the React client (`client/`) |
-| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all unit and live PostgreSQL API integration tests (Vitest + 66 `node:test` cases: Focus state machine, SSE client, calibration/capacity, Glass-Box slot packer & Ripple Rebalance, Google Calendar crypto & schedule/ritual routes, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, Voice & Text AI Assistant tool loop & Web Speech helpers, SQL pool resilience, streaks, notes, and shortcuts) |
+| `npm test` | Runs Vitest (`vitest run`) followed by `tsx --test` suites | Executes all unit and live PostgreSQL API integration tests (53 Vitest tests across 11 files + 72 `node:test` cases across 18 files, covering Focus state machine, SSE client, calibration/capacity, Glass-Box slot packer & Ripple Rebalance, Google Calendar crypto & schedule/ritual routes, automations engine & routes, 15 MB object-storage & legacy attachments, AI decomposer, Voice & Text AI Assistant tool loop & Web Speech helpers, energy consistency, email reminders, iCal helpers, streaks, notes, and shortcuts) |
 | `npm run db:push` | `npx drizzle-kit push --config=src/db/drizzle.config.ts` | Pushes `src/db/schema.ts` directly to PostgreSQL |
 
 ### Workspace-Specific Scripts

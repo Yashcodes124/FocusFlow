@@ -10,7 +10,7 @@ import {
   type EnergyProfileResult,
 } from "../utils/energyEngine.js";
 
-export const DAILY_BRIEFING_MODEL = "gemini-2.5-flash";
+export const DAILY_BRIEFING_MODEL = "gemini-3.5-flash-lite";
 
 export interface DailyBriefingResult {
   briefing: string;

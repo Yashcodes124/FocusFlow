@@ -8,6 +8,7 @@ All API endpoints are mounted under `/api` in `server/src/app.ts` and exchange J
 
 ```mermaid
 erDiagram
+  users ||--o| user_notification_preferences : configures
   users ||--o{ categories : owns
   users ||--o{ tags : owns
   users ||--o{ tasks : owns
@@ -71,8 +72,14 @@ erDiagram
     text description
     priority priority
     task_status status
+    text color
     timestamptz due_date
     timestamptz reminder_time
+    timestamptz reminder_at
+    timestamptz reminder_sent_at
+    boolean email_reminder_opt_in
+    boolean calendar_reminder_opt_in
+    jsonb pitfalls_to_avoid
     timestamptz completed_at
     int estimated_minutes
     int estimated_pomodoros
@@ -81,6 +88,15 @@ erDiagram
     text external_source
     text external_id
     text external_url
+  }
+
+  user_notification_preferences {
+    uuid user_id PK,FK
+    text calendar_feed_token UK
+    boolean email_reminders_enabled
+    int daily_digest_hour
+    varchar timezone
+    text last_digest_sent_date
   }
 
   categories {
@@ -129,6 +145,7 @@ erDiagram
     int best_streak
     text last_completed_date
     text color
+    jsonb pitfalls_to_avoid
   }
 
   habit_completions {
@@ -149,6 +166,7 @@ erDiagram
     int planned_duration_sec
     int actual_seconds
     int elapsed_sec
+    int remaining_seconds
     timestamptz started_at
     timestamptz paused_at
     timestamptz last_resumed_at
@@ -277,6 +295,19 @@ erDiagram
     notification_type type
     boolean is_read
   }
+
+  api_keys {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text key_prefix
+    text key_hash UK
+    jsonb scopes
+    text webhook_secret
+    timestamptz last_used_at
+    timestamptz revoked_at
+    timestamptz created_at
+  }
 ```
 
 ### PostgreSQL Enums (`src/db/schema.ts`)
@@ -371,6 +402,9 @@ Defined in `server/src/routes/user.routes.ts` and validated by `server/src/valid
 | `POST` | `/api/users/logout` | Bearer | — | `200` `{ success, message }` (increments `token_version`) |
 | `GET` | `/api/users/me` | Bearer | — | `200` `{ success, data: UserProfile }` (includes `dailyFocusBudgetMinutes`, `workdayStartHour`, `workdayEndHour`) |
 | `PATCH` / `PUT` | `/api/users/me` | Bearer | `{ name?, theme? ("light"\|"dark"), language? ("en"\|"es"\|"fr"\|"de"), timezone?, focusDurationMinutes? (5–120), shortBreakMinutes? (1–30), longBreakMinutes? (5–60), dailyFocusBudgetMinutes? (30–720), workdayStartHour? (0–22), workdayEndHour? (1–23, must be > start) }` | `200` `{ success, message, data: UserProfile }` |
+| `GET` | `/api/users/me/notifications` | Bearer | — | `200` `{ success, data: { calendarFeedToken, emailRemindersEnabled, dailyDigestHour, timezone, smtpConfigured } }` |
+| `PATCH` | `/api/users/me/notifications` | Bearer | `{ emailRemindersEnabled?, dailyDigestHour? (0–23), timezone? }` | `200` `{ success, data: NotificationPreferences }` |
+| `POST` | `/api/users/me/notifications/rotate-token` | Bearer | — | `200` `{ success, data: NotificationPreferences }` (rotates private iCal feed token) |
 | `GET` | `/api/users/:id` | Bearer (own ID only) | — | `200` `{ success, data: UserProfile }` (`403` for other user IDs) |
 
 ### Dashboard (`/api/dashboard`)
@@ -394,6 +428,7 @@ Defined in `server/src/routes/task.routes.ts` and validated by `server/src/valid
 | `GET` | `/api/tasks` | Bearer | Query: `status?` (`TODO`\|`IN_PROGRESS`\|`COMPLETED`), `priority?` (`LOW`\|`MEDIUM`\|`HIGH`), `categoryId?`, `tagId?`, `dueFilter?` (`all`\|`today`\|`overdue`\|`upcoming`\|`no_date`), `search?`, `sortBy?` (`createdAt`\|`dueDate`\|`priority`\|`updatedAt`\|`title`), `sortOrder?` (`asc`\|`desc`), `page?` (default `1`), `limit?` (1–100, default `50`), `timezone?` | `200` `{ success, data: Task[], pagination: { page, limit, total, totalPages } }` |
 | `POST` | `/api/tasks` | Bearer | Body: `{ title, description?, status?, priority?, categoryId?, dueDate?, reminderTime?, estimatedMinutes? (1–1440), estimatedPomodoros? (1–20), isImportant?, tagIds?: uuid[] }` | `201` `{ success, message, data: Task }` |
 | `POST` | `/api/tasks/bulk` | Bearer | Body: `{ tasks: CreateTaskInput[] }` (1–20 tasks inserted atomically in one PostgreSQL transaction; supports `estimatedPomodoros`) | `201` `{ success, message, data: Task[] }` |
+| `GET` | `/api/tasks/:id/invite.ics` | Bearer | — | `200` `text/calendar` `.ics` invite download for the task |
 | `GET` | `/api/tasks/:id` | Bearer | — | `200` `{ success, data: Task }` |
 | `PATCH` | `/api/tasks/:id` | Bearer | Body: partial fields from `POST /api/tasks` (transitioning to `COMPLETED` enqueues `calibration:recompute`) | `200` `{ success, message, data: Task }` |
 | `PATCH` | `/api/tasks/:id/toggle` | Bearer | — | `200` `{ success, message, data: Task }` (toggles `COMPLETED` ↔ `TODO`, updates `completedAt`, and enqueues `calibration:recompute` on completion) |
@@ -450,7 +485,11 @@ Defined in `server/src/routes/focus.routes.ts` and validated by `server/src/vali
 | `POST` | `/api/focus/sessions/:id/abandon` | Bearer | Body (optional): `{ interruption?, contextSnapshot?, notes?, clientId? }` | `200` `{ success, data: { session, interruption, contextSnapshot } }` (broadcasts `focus.abandoned`) |
 | `GET` | `/api/focus/tasks/:taskId/latest-context` | Bearer | — | `200` `{ success, data: { snapshot: TaskContextSnapshotDTO \| null }, snapshot }` |
 | `POST` | `/api/focus/sessions` *(legacy)* | Bearer | Body: `{ taskId?, sessionType? ("FOCUS"\|"SHORT_BREAK"\|"LONG_BREAK"), plannedMinutes? (1–180), notes? }` | `201` `{ success, message, data: FocusSession }` |
+| `PATCH` | `/api/focus/sessions/:id/pause` *(legacy)* | Bearer | — | `200` `{ success, message, data: FocusSession }` |
+| `PATCH` | `/api/focus/sessions/:id/resume` *(legacy)* | Bearer | — | `200` `{ success, message, data: FocusSession }` |
 | `PATCH` | `/api/focus/sessions/:id/complete` *(legacy)* | Bearer | Body: `{ actualSeconds (0–86400), status? ("COMPLETED"\|"CANCELLED"), notes? }` | `200` `{ success, message, data: FocusSession }` |
+| `POST` | `/api/focus/stream-ticket` | Bearer | — | `200` `{ success, data: { ticket, expiresAt } }` (short-lived ticket for legacy timer SSE stream) |
+| `GET` | `/api/focus/stream` | Bearer or `?ticket=` | — | `text/event-stream` legacy per-user timer sync stream |
 
 ### Real-Time Events Stream (`/api/events`)
 
@@ -471,7 +510,7 @@ Defined in `server/src/routes/note.routes.ts` and validated by `server/src/valid
 | `GET` | `/api/notes` | Bearer | Query: `search?`, `categoryId?` | `200` `{ success, data: Note[] }` (pinned first, then newest updated) |
 | `POST` | `/api/notes` | Bearer | Body: `{ title (max 140), content? (max 25000), categoryId?, isPinned? }` | `201` `{ success, message, data: Note }` |
 | `GET` | `/api/notes/:id` | Bearer | — | `200` `{ success, data: Note & { detectedActions } }` |
-| `PATCH` | `/api/notes/:id` | Bearer | Body: partial fields from `POST /api/notes` | `200` `{ success, message, data: Note }` |
+| `PATCH` / `PUT` | `/api/notes/:id` | Bearer | Body: partial fields from `POST /api/notes` | `200` `{ success, message, data: Note }` |
 | `DELETE` | `/api/notes/:id` | Bearer | — | `200` `{ success, message }` |
 | `POST` | `/api/notes/:id/extract-tasks` | Bearer | Body: `{ selectedTitles?: string[], categoryId? }` | `201` `{ success, message, data: { extractedCount, tasks } }` |
 
@@ -486,14 +525,24 @@ Defined in `server/src/routes/calibration.routes.ts` and backed by `server/src/s
 | `GET` | `/api/capacity/today` | Bearer | — | `200` `{ success, data: DailyCapacityDTO }` (`dailyBudgetMinutes`, `habitReservedMinutes`, `calendarBusyMinutes`, `plannedTaskMinutes`, `completedTodayMinutes`, `availableForTasksMinutes`, `remainingMinutes`, `utilizationPct`, `isOvercommitted`, `overcommitMinutes`, `calibratedTaskCount`) |
 | `POST` | `/api/capacity/auto-defer` | Bearer | `{ dryRun?: boolean (default false), taskIds?: uuid[] }` | `200` `{ success, message, data: { committed, deferredCount, freedMinutes, targetDate, deferredTasks, newCapacityPreview?, updatedCapacity } }` (`dryRun: true` previews candidates without mutating; `dryRun: false` moves proposed/selected tasks to tomorrow in user's timezone) |
 
-### AI Task Decomposer & Voice/Text Assistant (`/api/ai`)
+### AI Task Decomposer, Universal Breakdown & Voice/Text Assistant (`/api/ai`)
 
 Defined in `server/src/routes/ai.routes.ts`, validated by `server/src/validators/ai.validator.ts` and `server/src/validators/assistant.validator.ts`, and backed by `@google/genai` (`server/src/lib/gemini.ts`, `server/src/services/ai.service.ts`, `server/src/services/assistant.service.ts`, `server/src/services/assistantTools.ts`).
 
 | Method | Path | Auth | Request Body | Response |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/ai/decompose-task` | Bearer (AI rate limit) | `{ goal (5–300 chars), targetDate? ("YYYY-MM-DD" \| ISO datetime), autoCreate? (boolean, default false) }` | `200` (preview) or `201` (`autoCreate: true`) `{ success, data: { strategySummary, subtasks: [{ title, description, estimatedPomodoros (1–4), calibratedPomodoros, appliedMultiplier, calibrationNote, priority ("low"\|"medium"\|"high"), suggestedCategoryId (uuid\|null), suggestedDueDate ("YYYY-MM-DD") }], workspaceContext: { pendingTaskCount, categoriesCount, tagsCount }, velocitySummary: { globalMultiplier, globalConfidence, globalSampleCount, peakHours, calibratedSubtaskCount }, createdTasks? } }` |
-| `POST` | `/api/ai/assistant` | Bearer (AI rate limit) | `{ message (1–2000 chars), history?: [{ role ("user"\|"assistant"), text }], timezone? (IANA string, default "UTC"), currentRoute? }` | `200` `{ success, data: { reply, model ("gemini-3.8-flash"), actions: [{ tool, entity, mutated, status ("ok"\|"error"), summary }], mutatedEntities: ("tasks"\|"habits"\|"notes"\|"categories"\|"tags"\|"focus"\|"dashboard")[] } }` (executes multi-step `functionCall` → existing service CRUD → `functionResponse` loops across tasks, habits, notes, categories, tags, focus sessions, dashboard overview, and daily capacity) |
+| `POST` | `/api/ai/decompose-task` | Bearer (AI rate limit) | `{ goal (5–300 chars), targetDate? ("YYYY-MM-DD" \| ISO datetime), autoCreate? (boolean, default false) }` | `200` (preview) or `201` (`autoCreate: true`) `{ success, data: { strategySummary, subtasks: [...], workspaceContext, velocitySummary, createdTasks? } }` (default `gemini-4-hydrogen`, overridable via `GEMINI_MODEL`) |
+| `POST` | `/api/ai/breakdown` | Bearer (AI rate limit) | `{ prompt, contextType ("task" \| "habit" \| "note" \| "focus"), targetMinutes? }` | `200` `{ success, data: { strategySummary, steps, suggestedPitfallsToAvoid } }` (default `gemini-4-hydrogen`, overridable via `GEMINI_MODEL`) |
+| `POST` | `/api/ai/assistant` | Bearer (AI rate limit) | `{ message (1–2000 chars), history?: [{ role ("user"\|"assistant"), text }], timezone? (IANA string, default "UTC"), currentRoute? }` | `200` `{ success, data: { reply, model ("gemini-3.8-flash"), actions: [{ tool, entity, mutated, status ("ok"\|"error"), summary }], mutatedEntities: [...] } }` (22 dynamic CRUD/workflow tools across up to 5 tool rounds) |
+
+### Analytics & Energy Profile (`/api/analytics`)
+
+Defined in `server/src/routes/analytics.routes.ts` and backed by `server/src/services/analytics.service.ts` and `server/src/utils/energyEngine.ts`.
+
+| Method | Path | Auth | Request Body | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/analytics/energy-profile` | Bearer | — | `200` `{ success, data: EnergyProfileResult }` (`cognitiveCapacityScore`, `capacityBand`, `burnoutRisk`, `hourlyPerformance`, `peakWindow`, `slumpWindow`, `recommendedSessionLength`, `focusStreakDays`, `weeklyFocusSeries`, `consistencyHeatmap28d`, `actionableInsight`) |
+| `POST` | `/api/analytics/daily-briefing` | Bearer | `{}` | `200` `{ success, data: { briefing, source ("gemini" \| "deterministic"), model ("gemini-3.5-flash-lite" \| null), generatedAt, cognitiveCapacityScore, recommendedSessionLength } }` |
 
 ### Automations (`/api/automations`)
 
@@ -515,9 +564,10 @@ Defined in `server/src/routes/schedule.routes.ts` and backed by `server/src/inte
 
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/calendar/status` | Bearer | — | `200` `{ success, data: CalendarConnectionStatusDTO }` (`configured`, `connected`, `provider`, `accountEmail`, `calendarId`, `writeBackEnabled`, `lastSyncedAt`) |
+| `GET` | `/api/calendar/feed/:token` | Private feed token | Optional `.ics` suffix | `200` `text/calendar` subscribable iCal feed with 15m `VALARM` reminders (`server/src/routes/calendar.routes.ts`) |
+| `GET` | `/api/calendar/status` | Bearer | — | `200` `{ success, data: { connected, googleOAuthConfigured, accountEmail, writeBackEnabled, lastSyncedAt } }` |
 | `GET` | `/api/calendar/google/auth-url` | Bearer | — | `200` `{ success, data: { url } }` (HMAC-signed `state` token) or `503` if Google OAuth env vars are not configured |
-| `GET` | `/api/calendar/google/callback` | Signed `state` | Query: `code`, `state` | Exchanges OAuth code, encrypts tokens with AES-256-GCM, runs initial sync, and redirects to `/schedule?calendar=connected` |
+| `GET` | `/api/calendar/google/callback` | Signed `state` | Query: `code`, `state` | Exchanges OAuth code, encrypts tokens with AES-256-GCM, runs initial sync, and redirects to relative `/schedule?calendar=connected` (or `error`) |
 | `POST` | `/api/calendar/sync` | Bearer | — | `200` `{ success, data: { synced, upsertedCount, deletedCount, usedIncrementalSync, lastSyncedAt } }` |
 | `PATCH` | `/api/calendar/settings` | Bearer | Body: `{ writeBackEnabled: boolean }` | `200` `{ success, data: CalendarConnectionStatusDTO }` |
 | `DELETE` | `/api/calendar/disconnect` | Bearer | — | `200` `{ success, data: { disconnected: true } }` (removes connection & synced `GOOGLE` events; preserves `MANUAL` events) |
@@ -546,7 +596,7 @@ Defined in `server/src/routes/rituals.routes.ts`.
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/rituals/morning` | Bearer | — | `200` `{ success, data: { date, timezone, overdueTasks, todayCapacity, todayEvents, proposedBlocks, unscheduledTasks } }` |
 | `POST` | `/api/rituals/morning/triage` | Bearer | `{ decisions: [{ taskId: uuid, action: "today" \| "tomorrow" \| "archive" }] }` | `200` `{ success, data: { updatedCount, todayCapacity, proposedBlocks, unscheduledTasks } }` (atomically updates overdue tasks & recalculates capacity + ghost plan) |
-| `GET` | `/api/rituals/evening` | Bearer | — | `200` `{ success, data: { date, timezone, plannedPomodoros, actualPomodoros, completedFocusMinutes, completedTasksCount, completedTasks, habitsCompletedToday, habitsTotal, activeStreaks, interruptionBreakdown, totalInterruptions, markdownSummary } }` |
+| `GET` | `/api/rituals/evening` | Bearer | — | `200` `{ success, data: { date, timezone, plannedPomodoros, completedPomodoros, focusMinutes, completedTasksCount, openTodayTasksCount, interruptionBreakdown, habitsCompletedCount, habitsTotalCount, markdownSummary } }` |
 
 ### Scoped API Keys (`/api/api-keys`)
 
